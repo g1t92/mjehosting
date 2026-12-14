@@ -1,7 +1,8 @@
 const MJE_URL='https://npeumtdkuywfhpbjvkxu.supabase.co', MJE_KEY='sb_publishable_h65KPPNIlHeTpB5u5Ha5yw_m1sFnHcS';
 let token=sessionStorage.getItem('mje-preview-token')||'';
 async function request(path,method='GET',body,auth=true,prefer='return=minimal'){
- const headers={apikey:MJE_KEY,'Content-Type':'application/json',Prefer:prefer};
+ const headers={apikey:MJE_KEY,'Content-Type':'application/json'};
+ if(prefer)headers.Prefer=prefer;
  if(auth&&token)headers.Authorization='Bearer '+token;
  const r=await fetch(MJE_URL+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),cache:'no-store'});
  if(!r.ok)throw Error('Request failed ('+r.status+'). Check authorization or input.');
