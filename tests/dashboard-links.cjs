@@ -47,6 +47,7 @@ const fs = require("node:fs");
       friday_seats,
       lunch_seats,
     }));
+    const writes = [];
     const matches = [
       { host_id: "2", guest_id: "4", status: "suggested", meal: "friday" },
       { host_id: "1", guest_id: "5", status: "approved", meal: "lunch" },
@@ -69,6 +70,22 @@ const fs = require("node:fs");
       requests.push(path);
       const key = path.split("/").pop();
       const blank = url.search.includes("2099-01-10");
+      if (key === "mje_responses" && req.method() === "PATCH") {
+        const data = req.postDataJSON();
+        writes.push(data);
+        assert.equal(req.headers().authorization, "Bearer mock");
+        const record = responses.find(
+          (row) =>
+            "eq." + row.participant_id ===
+            url.searchParams.get("participant_id"),
+        );
+        assert.equal(url.searchParams.get("shabbat"), "eq." + week);
+        Object.assign(record, data);
+        return r.fulfill({
+          json: [record],
+          headers: { "access-control-allow-origin": "*" },
+        });
+      }
       const json =
         {
           mje_staff: [{ user_id: "mock" }],
@@ -108,6 +125,11 @@ const fs = require("node:fs");
     await page.waitForSelector("#weekly-person:enabled");
     const week = await page.inputValue("#week");
     const before = requests.length;
+    assert.equal(await page.locator("#directory input").count(), 0);
+    await page
+      .getByRole("button", { name: "Edit availability" })
+      .first()
+      .click();
     const input = page.locator("#hosts input").first();
     await input.fill("5");
     for (const width of [375, 1200]) {
@@ -155,6 +177,58 @@ const fs = require("node:fs");
     assert.equal(await input.inputValue(), "5");
     assert.equal(await page.inputValue("#week"), week);
     assert.equal(requests.length, before);
+    const card = page.locator("#participant-1 .saved-response");
+    const edit = card.getByRole("button", { name: "Edit availability" });
+    const save = card.getByRole("button", { name: "Save changes" });
+    await card.getByRole("button", { name: "Cancel" }).click();
+    assert.equal(await card.locator("input").count(), 0);
+    assert.equal(
+      await card.locator(".meal-summary strong").first().innerText(),
+      "1 available",
+    );
+    for (const width of [320, 375, 1024]) {
+      await page.setViewportSize({ width, height: 850 });
+      if (process.env.SCREENSHOTS)
+        await card.screenshot({ path: "summary-card-" + width + ".png" });
+      assert(
+        await card.evaluate(
+          (c) =>
+            c.scrollWidth <= c.clientWidth &&
+            c.getBoundingClientRect().right <= innerWidth,
+        ),
+      );
+    }
+    await edit.click();
+    assert.equal(await input.inputValue(), "1");
+    assert(await save.isDisabled());
+    const lunch = card.locator("input").last();
+    await lunch.fill("0");
+    assert(await save.isDisabled());
+    await lunch.fill("1");
+    await input.fill("");
+    assert(await save.isDisabled());
+    await input.fill("4");
+    await input.press("Escape");
+    assert.equal(writes.length, 0);
+    const guest = page.locator("#participant-4 .saved-response");
+    await guest.getByRole("button", { name: "Edit request" }).click();
+    assert(await guest.locator("input").first().isDisabled());
+    await guest.locator("input").last().check();
+    await guest.getByRole("button", { name: "Cancel" }).click();
+    assert.equal(writes.length, 0);
+    await edit.click();
+    await input.fill("3");
+    await save.evaluate((b) => {
+      b.click();
+      b.click();
+    });
+    await card.getByText("3 available").waitFor();
+    assert.deepEqual(writes, [{ friday_seats: 3, lunch_seats: 1 }]);
+    assert.equal(await card.locator("input").count(), 0);
+    assert.deepEqual(
+      await page.locator("#weekly-stats strong").allTextContents(),
+      ["5", "3", "2", "1", "1"],
+    );
     await page.fill("#week", "2099-01-10");
     await page.click("#refresh");
     await page.getByText(/Weekly dashboard · Jan 10/).waitFor();

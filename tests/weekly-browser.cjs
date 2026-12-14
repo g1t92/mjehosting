@@ -204,10 +204,9 @@ const { chromium } = require("playwright"),
       ["4", "4", "0", "0", "0"],
     );
     assert.equal(actions.filter((a) => a === "save").length, 4);
-    await page
-      .getByRole("button", { name: "Save weekly response" })
-      .first()
-      .click();
+    await page.getByRole("button", { name: "Edit availability" }).click();
+    await page.locator("#hosts .meal-fields input").first().fill("4");
+    await page.getByRole("button", { name: "Save changes" }).first().click();
     await page
       .locator("#directory [role=alert]")
       .filter({ hasText: /response changed/ })
