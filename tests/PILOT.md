@@ -1,6 +1,6 @@
 # Registration and approval tests
 
-Use fictional data on the functional-mvp pilot. After saving a pending registration, the pilot administrator can click **Send test acknowledgment** on the confirmation screen or in the participant's history. Do this before approval. Staff can approve from the directory. **Send test welcome** then appears in that participant's history. Neither step sends automatically. The library's separate template preview uses sample values.
+Use fictional data on the functional-mvp pilot. After saving a pending registration, the pilot administrator can click **Send test acknowledgment** on the confirmation screen or in the participant's history. Do this before approval. In **Host directory** or **Guest directory**, expand the profile and choose **Edit user** → **Approve**. **Send test welcome** then appears under **Test email history** on the profile. If you approved from **Pending vetting**, reopen the person in the corresponding directory. Neither step sends automatically. The library's separate template preview uses sample values.
 
 The four saved templates may be drafts in test mode. Registration uses host_welcome or guest_welcome. Approval uses host_approval or guest_approval. Personalization uses the current first name only. All messages use the same fixed test inbox. Provider acceptance does not establish delivery.
 

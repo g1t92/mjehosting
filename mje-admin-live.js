@@ -1,14 +1,26 @@
 const $=id=>document.getElementById(id), status=t=>{$('status').textContent=t};
-let historyEvents=[],participants=[],responses=[],matches=[],week='';
+let participants=[],responses=[],matches=[],week='';
 const q=s=>encodeURIComponent(s);
 function el(tag,text,parent){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(parent)parent.append(n);return n}
 function button(parent,label,fn){const b=el('button',label,parent);b.onclick=()=>run(fn,b);return b}
 async function run(fn,b){if(b)b.disabled=true;try{await fn()}catch(e){status(e.message);if(b){let msg=el('p',e.message,b.parentElement);msg.setAttribute('role','alert');msg.style.cssText='color:#a12727;flex-basis:100%;margin:6px 0'}}finally{if(b)b.disabled=false}}
-function nextSaturday(){const d=new Date(new Date().toLocaleDateString('en-US',{timeZone:'America/New_York'}));d.setDate(d.getDate()+(6-d.getDay()+7)%7);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
-async function openWorkspace(){if(!await staff())return;$('loginform').hidden=true;$('workspace').hidden=false;$('week').value=nextSaturday();await openStaffView()}
+// The pilot displays Friday. Existing records, RPCs and invitations use
+// the Saturday of that same weekend. Calendar arithmetic stays in UTC.
+function nextFriday(now=new Date()){
+  const parts=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now);
+  const part=type=>parts.find(x=>x.type===type).value;
+  const today=part('year')+'-'+part('month')+'-'+part('day');
+  return shiftDate(today,(5-new Date(today+'T00:00:00Z').getUTCDay()+7)%7);
+}
+function selectedWeek(){
+  const friday=$('week').value;
+  if(!friday || new Date(friday+'T00:00:00Z').getUTCDay()!==5)return '';
+  return shiftDate(friday,1);
+}
+async function openWorkspace(){if(!await staff())return;$('loginform').hidden=true;$('workspace').hidden=false;$('week').value=nextFriday();await openStaffView()}
 $('loginform').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);run(async()=>{await login(f.get('email'),f.get('password'));e.target.reset();await openWorkspace()},e.target.querySelector('button'))};
 $('logout').onclick=logout;$('refresh').onclick=()=>run(load,$('refresh'));
-async function load(){if(!await staff())throw Error('Sign in again.');const selected=$('week').value;if(!selected||new Date(selected+'T12:00:00Z').getUTCDay()!==6)throw Error('Choose a Saturday.'); await db('mje_weeks','?on_conflict=shabbat','POST',{shabbat:selected},'resolution=ignore-duplicates,return=minimal');const results=await Promise.all([listParticipants(),db('mje_responses','?shabbat=eq.'+q(selected)),db('mje_matches','?shabbat=eq.'+q(selected)+'&status=neq.cancelled'),pilotHistory.list().catch(()=>null)]);if(selected!==$('week').value)throw Error('Load the selected week first.');week=selected;[participants,responses,matches,historyEvents]=results;render();status('Week loaded: '+week)}
+async function load(){if(!await staff())throw Error('Sign in again.');const selected=selectedWeek();if(!selected)throw Error('Choose a Friday.'); await db('mje_weeks','?on_conflict=shabbat','POST',{shabbat:selected},'resolution=ignore-duplicates,return=minimal');const results=await Promise.all([listParticipants(),db('mje_responses','?shabbat=eq.'+q(selected)),db('mje_matches','?shabbat=eq.'+q(selected)+'&status=neq.cancelled')]);if(selected!==selectedWeek())throw Error('Load the selected week first.');week=selected;[participants,responses,matches]=results;render();status('Week of Friday, '+shiftDate(week,-1)+' loaded.')}
 const person=id=>participants.find(p=>p.id===id), response=id=>responses.find(r=>r.participant_id===id)||{friday_seats:0,lunch_seats:0};
 const field=m=>m==='friday'?'friday_seats':'lunch_seats';
 const used=(id,m)=>matches.filter(x=>x.host_id===id&&x.meal===m).length;
@@ -55,19 +67,19 @@ function filterDirectory() {
     const group=filters.parentElement;
     const links=[...filters.querySelectorAll('a')];
     const current=links.find(link=>link.hash===location.hash)||links[0];
-    setReturnLink(group.querySelector('.row a'),current!==links[0]);
+    setReturnLink(group.querySelector('.row a'),true);
     for(const link of links) {
       if(link===current) link.setAttribute('aria-current','true');
       else link.removeAttribute('aria-current');
     }
     let shown=0;
     for(const row of group.querySelectorAll('.task')) {
-      row.hidden=current!==links[0] && !row.classList.contains(current.id);
+      row.hidden=!row.classList.contains(current.id);
       if(!row.hidden) shown++;
     }
     const empty=group.querySelector('.empty');
     empty.hidden=shown>0;
-    empty.textContent=current===links[0]?'No approved '+group.id+' yet.':'No '+current.textContent.toLowerCase()+' for this Shabbat.';
+    empty.textContent=current.id.endsWith('-waiting')?'No responses outstanding.':'No '+current.textContent.toLowerCase()+' for this Shabbat.';
   }
 }
 function navigateDirectory() {
@@ -85,30 +97,30 @@ function navigateDirectory() {
 }
 async function openStaffView() {
   if ($('workspace').hidden) return;
-  const directory=location.hash==='#guest-directory';
-  $('guest-directory').hidden=!directory;
-  $('dashboard-view').hidden=directory;
-  $('status').hidden=directory;
-  $('guest-nav').removeAttribute('aria-current');
-  $('dashboard-nav').removeAttribute('aria-current');
-  $(directory?'guest-nav':'dashboard-nav').setAttribute('aria-current','page');
-  if(directory){
-    $('guest-heading').focus({preventScroll:true});
-    $('guest-directory').scrollIntoView();
-    await guestDirectory.loadGuests();
+  const views=new Map([
+    ['#host-directory',['host','']],['#guest-directory',['guest','']],
+    ['#hosts',['host','approved']],['#guests',['guest','approved']],
+    ['#pending',['participant','pending']]
+  ]);
+  const [role,filter]=views.get(location.hash)||[];
+  $('people-directory').hidden=!role;
+  $('dashboard-view').hidden=!!role;
+  $('status').hidden=!!role;
+  for(const id of ['host','guest','dashboard']) $(id+'-nav').removeAttribute('aria-current');
+  if(role!=='participant') $((role||'dashboard')+'-nav').setAttribute('aria-current','page');
+  if(role){
+    const pending=peopleDirectory.loadPeople(role,filter);
+    $('people-heading').focus({preventScroll:true});
+    $('people-directory').scrollIntoView();
+    await pending;
     return;
   }
-  const guestId=guestDirectory.close();
-  if(!week) await load();
-  if(location.hash==='#guest-directory') return;
-  navigateDirectory();
-  if(guestId){
-    const record=$('participant-'+guestId);
-    if(record) {
-      record.focus({preventScroll:true});
-      record.scrollIntoView({block:'start'});
-    } else status('Load the week again to refresh participant records.');
+  const changed=peopleDirectory.close();
+  if(!week || changed) {
+    await load();
+    peopleDirectory.refreshed();
   }
+  if(!$('dashboard-view').hidden)navigateDirectory();
 }
 window.addEventListener('hashchange',()=>run(openStaffView));
 
@@ -124,9 +136,8 @@ function render(){
     ['pending','Pending vetting',participants.filter(p=>p.status==='pending')]
   ];
   renderStats('participant-stats',groups.map(([id,label,people])=>[id,label,people.length]));
-  const rejected=participants.filter(p=>p.status==='rejected');
-  if(rejected.length)groups.push(['rejected','Rejected and deactivated',rejected]);
-  const date = new Date(week+'T00:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
+
+  const date = new Date(shiftDate(week,-1)+'T00:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
   $('weekly-title').textContent='Weekly dashboard · '+date;
   const seatMetric=(target,label,count)=>{
     const meals=['friday','lunch'].map(meal=>approvedHosts.reduce((sum,p)=>sum+count(p,meal),0));
@@ -140,49 +151,36 @@ function render(){
     ['approved-matches','Approved matches',matches.filter(x=>x.status==='approved').length]
   ];
   renderStats('weekly-stats',weeklyStats);
-  for (const [id,label,people] of groups) {
-    const panel=directoryGroup(root,id,label);
-    const empty=el('p','No participants awaiting review.',panel);
-    empty.className='empty';
-    empty.hidden=people.length>0;
-    if(id==='hosts' || id==='guests'){
-      const filters=el('nav',undefined,panel);
-      filters.className='directory-filters';
-      filters.setAttribute('aria-label',label+' filters');
-      el('a',id==='guests'?'All approved guests':'All hosts',filters).href='#'+id;
-      const choices=id==='hosts' ? ['offered-seats','available-seats'] : ['guest-requests'];
-      for (const [key,title] of weeklyStats) {
-        if(!choices.includes(key)) continue;
-        const option=el('a',title,filters);
-        option.id=key;
-        option.href='#'+key;
-      }
-      el('small','Shabbat · '+date,filters);
-      panel.append(empty);
+  for (const [role,label,people] of [
+    ['host','Host availability',approvedHosts],['guest','Guest requests',approvedGuests]
+  ]) {
+    const panel=directoryGroup(root,role+'-responses',label+' · '+date,true);
+    const filters=el('nav',undefined,panel);
+    filters.className='directory-filters';
+    filters.setAttribute('aria-label',label+' filters');
+    const choices=role==='host'?[['offered-seats','Offered seats'],['available-seats','Available seats']]:[['guest-requests','Guest requests']];
+    choices.push([role+'-declines','Declines'],[role+'-waiting','Awaiting response']);
+    for (const [key,title] of choices) {
+      const option=el('a',title,filters);
+      option.id=key;
+      option.href='#'+key;
     }
+    el('p',undefined,panel).className='empty';
     for (const p of people) {
-      const role=p.role;
+      const reply=responses.find(r=>r.participant_id===p.id);
       const item=el('div',undefined,panel);
       item.className='task';
       item.id='participant-'+p.id;
       item.tabIndex=-1;
-      if(response(p.id).friday_seats || response(p.id).lunch_seats)
-        item.classList.add(role==='host'?'offered-seats':'guest-requests');
+      if(!reply)item.classList.add(role+'-waiting');
+      else if(!reply.friday_seats && !reply.lunch_seats)item.classList.add(role+'-declines');
+      else item.classList.add(role==='host'?'offered-seats':'guest-requests');
       if(role==='host' && (remaining(p,'friday')>0 || remaining(p,'lunch')>0))
         item.classList.add('available-seats');
-      const details=el('div',undefined,item);el('strong',name(p)+' — '+(p.status==='approved'?'':role+' · ')+p.status,details);el('p',p.neighborhood+' | '+p.email+' | '+p.phone,details);if(p.connection)el('p',p.connection,details);
-      if (p.status==='approved') {
-        renderWeeklyResponse(details,p,responses.find(r=>r.participant_id===p.id),date);
-      }
-      const vet=el('div',undefined,details);vet.style.cssText='display:flex;flex-wrap:wrap;gap:12px;margin:12px 0 16px;align-items:center';for(const s of ['approved','rejected','pending'].filter(s=>s!==p.status))button(vet,({approved:'Approve',rejected:'Reject',pending:'Return to pending'})[s],async()=>{const updated=await db('mje_participants','?id=eq.'+q(p.id)+'&status=eq.'+q(p.status),'PATCH',{status:s},'return=representation');if(!Array.isArray(updated)||updated.length!==1||updated[0].status!==s)throw Error('Status was not saved. Sign out and back in, then retry.');await load();status(name(p)+' — '+s);$('participant-'+p.id)?.focus();});button(vet,'Edit details',async()=>{const values={};for(const [k,label] of [['first_name','First name'],['last_name','Last name'],['email','Email'],['phone','Phone'],['neighborhood','Neighborhood']]){const v=prompt(label,p[k]);if(v===null)return;if(!v.trim())throw Error('Fields cannot be empty');values[k]=v.trim()}await db('mje_participants','?id=eq.'+q(p.id),'PATCH',values);await load()});button(vet,'Deactivate',async()=>{if(!confirm('Deactivate this participant and cancel their active matches?'))return;await db('mje_participants','?id=eq.'+q(p.id),'PATCH',{status:'rejected',email_consent:false,sms_consent:false});await load()});const del=button(vet,'Delete permanently',async()=>{if(!confirm('Permanently delete '+name(p)+'? This removes their registration, weekly responses, invitations, matches and communication history. This cannot be undone.'))return;const deleted=await db('rpc/mje_delete_participant','','POST',{p_id:p.id},'return=representation');if(deleted!==true)throw Error('Participant was not deleted. Refresh and try again.');await load();status('Participant permanently deleted.');});del.style.cssText='background:#fff;color:#a12727;border:1px solid #a12727';
-const events=historyEvents?.filter(event=>event.participant_id===p.id);
-if(!events)el('p','Email history unavailable. Reload the week to retry.',details);
-else if(events.length){
- const panel=el('section',undefined,details);
- panel.style.cssText='background:#f1f6f6;padding:14px;border-radius:8px;overflow-wrap:anywhere';
- el('h3','Test email history',panel);
- for(const event of events)pilotHistory.show(panel,event);
-}
+      const details=el('div',undefined,item);
+      el('strong',name(p),details);
+      el('div',p.neighborhood,details).className='muted';
+      renderWeeklyResponse(details,p,reply,date);
     }
   }
   filterDirectory();

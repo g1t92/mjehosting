@@ -79,7 +79,11 @@ const fs = require("node:fs");
             "eq." + row.participant_id ===
             url.searchParams.get("participant_id"),
         );
-        assert.equal(url.searchParams.get("shabbat"), "eq." + week);
+        assert.equal(
+          url.searchParams.get("shabbat"),
+          "eq." +
+            new Date(Date.parse(week) + 86400000).toISOString().slice(0, 10),
+        );
         Object.assign(record, data);
         return r.fulfill({
           json: [record],
@@ -109,9 +113,9 @@ const fs = require("node:fs");
           node.getBoundingClientRect().top < innerHeight
         );
       }, id);
-    await page.goto("https://pilot.test/admin.html#guests");
-    await focus("guests");
-    assert.equal(await page.locator("#directory .task").count(), 9);
+    await page.goto("https://pilot.test/admin.html#guest-requests");
+    await focus("guest-responses");
+    assert.equal(await page.locator("#directory .task").count(), 6);
     assert.deepEqual(await page.locator(".stats strong").allTextContents(), [
       "3",
       "3",
@@ -124,23 +128,30 @@ const fs = require("node:fs");
     ]);
     await page.waitForSelector("#weekly-person:enabled");
     const week = await page.inputValue("#week");
+    assert.equal(new Date(week).getUTCDay(), 5);
+    assert.deepEqual(
+      await page.evaluate(() => [
+        nextFriday(new Date("2027-01-02T03:30:00Z")),
+        nextFriday(new Date("2027-01-02T05:30:00Z")),
+        shiftDate("2027-01-02", -1),
+        shiftDate("2021-12-31", 1),
+      ]),
+      ["2027-01-01", "2027-01-08", "2027-01-01", "2022-01-01"],
+    );
     const before = requests.length;
     assert.equal(await page.locator("#directory input").count(), 0);
     await page
       .getByRole("button", { name: "Edit availability" })
       .first()
       .click();
-    const input = page.locator("#hosts input").first();
+    const input = page.locator("#host-responses input").first();
     await input.fill("5");
     for (const width of [375, 1200]) {
       await page.setViewportSize({ width, height: 850 });
       for (const [target, group, n] of [
-        ["hosts", "hosts", 3],
-        ["guests", "guests", 3],
-        ["pending", "pending", 2],
-        ["offered-seats", "hosts", 2],
-        ["available-seats", "hosts", 1],
-        ["guest-requests", "guests", 2],
+        ["offered-seats", "host-responses", 2],
+        ["available-seats", "host-responses", 1],
+        ["guest-requests", "guest-responses", 2],
         ["suggested-matches", "suggested-matches", 1],
         ["approved-matches", "approved-matches", 1],
       ]) {
@@ -229,14 +240,14 @@ const fs = require("node:fs");
       await page.locator("#weekly-stats strong").allTextContents(),
       ["5", "3", "2", "1", "1"],
     );
-    await page.fill("#week", "2099-01-10");
+    await page.fill("#week", "2099-01-09");
     await page.click("#refresh");
-    await page.getByText(/Weekly dashboard · Jan 10/).waitFor();
+    await page.getByText(/Weekly dashboard · Jan 9/).waitFor();
     await page.click('.stats a[href="#guest-requests"]');
-    await focus("guests");
+    await focus("guest-responses");
     await page.getByText("No guest requests for this Shabbat.").waitFor();
-    await page.click('#guests a[href="#guests"]');
-    await page.waitForSelector("#guests .task:visible");
+    await page.click("#guest-waiting");
+    await page.waitForSelector("#guest-responses .task:visible");
     assert.deepEqual(errors, []);
     console.log(
       "Dashboard links, filters, keyboard navigation, draft preservation and empty states passed",

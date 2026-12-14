@@ -55,7 +55,9 @@ const assert = require("node:assert/strict"),
       if (key === "mje_participants") {
         if (fail) return r.fulfill({ json: {}, status: 500, headers });
         json = url.searchParams.has("role")
-          ? records.filter((p) => p.role === "guest")
+          ? records.filter(
+              (p) => "eq." + p.role === url.searchParams.get("role"),
+            )
           : records;
       }
       if (key === "mje_responses")
@@ -78,19 +80,19 @@ const assert = require("node:assert/strict"),
     assert.deepEqual(requests, ["mje_staff"]);
     staff = true;
     await page.reload();
-    const rows = page.locator("#guest-list details");
+    const rows = page.locator("#people-list details");
     await page.getByText("4 of 4 guests").waitFor();
     assert(await page.locator("#weekly-dashboard").isHidden());
     assert.equal(await rows.count(), 4);
     assert.deepEqual(
-      await page.locator("#guest-list summary strong").allTextContents(),
+      await page.locator("#people-list summary strong").allTextContents(),
       ["Sam Cohen", "Miriam Fisher", "Leah Jones", "Devorah Levy"],
     );
     assert(
       requests.every((k) => ["mje_staff", "mje_participants"].includes(k)),
     );
     await rows.first().locator("summary").click();
-    assert.equal(await page.locator("#guest-list b").count(), 0);
+    assert.equal(await page.locator("#people-list b").count(), 0);
     for (const width of [320, 375, 1024]) {
       await page.setViewportSize({ width, height: 900 });
       assert(
@@ -100,39 +102,72 @@ const assert = require("node:assert/strict"),
       );
       if (process.env.SCREENSHOTS)
         await page
-          .locator("#guest-directory")
+          .locator("#people-directory")
           .screenshot({ path: "directory-" + width + ".png" });
     }
     for (const query of ["COHEN", "2125550102", "sam@", "Midtown"]) {
-      await page.fill("#guest-search", query);
+      await page.fill("#people-search", query);
       assert.equal(await rows.count(), 1);
     }
-    await page.selectOption("#guest-status", "approved");
+    await page.selectOption("#people-status", "approved");
     await page.getByText("No guests match these filters.").waitFor();
-    await page.click("#guest-reset");
-    await page.selectOption("#guest-status", "rejected");
+    await page.click("#people-reset");
+    await page.selectOption("#people-status", "rejected");
     assert.equal(await rows.count(), 1);
-    await page.click("#guest-reset");
+    await page.click("#people-reset");
     fail = true;
-    await page.click("#guest-refresh");
+    await page.click("#people-refresh");
     await page.getByText(/Couldn’t load the guest directory/).waitFor();
     assert.equal(await rows.count(), 0);
     fail = false;
-    await page.click("#guest-refresh");
+    await page.click("#people-refresh");
     await page.getByText("4 of 4 guests").waitFor();
     await rows.first().locator("summary").click();
-    await rows.first().getByRole("button", { name: "Manage guest" }).click();
-    await page.waitForFunction(
-      () => document.activeElement.id === "participant-2",
+    await rows.first().getByText("Test email history").waitFor();
+    await rows.first().getByRole("button", { name: "Edit user" }).click();
+    await rows
+      .first()
+      .getByRole("button", { name: "Approve", exact: true })
+      .waitFor();
+    await rows.first().getByRole("button", { name: "Done editing" }).click();
+    assert.equal(
+      await page.getByRole("button", { name: "Approve", exact: true }).count(),
+      0,
     );
-    assert.equal(await page.locator("#pending .task").count(), 1);
+    await page.click("#host-nav");
+    await page.getByText("1 of 1 host").waitFor();
+    await page.locator("#people-list summary").click();
+    assert.match(await page.locator("#people-list").innerText(), /Ari Example/);
+    assert.equal(
+      await page.getByRole("button", { name: "Delete permanently" }).count(),
+      0,
+    );
+    await page.getByRole("button", { name: "Edit user" }).click();
+    await page.getByRole("button", { name: "Delete permanently" }).waitFor();
+    await page.click("#dashboard-nav");
+    await page.waitForSelector("#weekly-person:enabled");
+    assert.equal(
+      await page.locator("#directory .user-tools, #directory .history").count(),
+      0,
+    );
+    for (const [route, count] of [
+      ["hosts", 1],
+      ["guests", 2],
+      ["pending", 1],
+    ]) {
+      await page.click('#participant-stats a[href="#' + route + '"]');
+      await page.waitForSelector("#people-list summary");
+      assert.equal(await rows.count(), count);
+      await page.click("#dashboard-nav");
+    }
     await page.click('#weekly-stats a[href="#guest-requests"]');
     await page.waitForFunction(
       () =>
-        document.querySelectorAll("#guests .task:not([hidden])").length === 1,
+        document.querySelectorAll("#guest-responses .task:not([hidden])")
+          .length === 1,
     );
     assert.match(
-      await page.locator("#guests .task:visible").innerText(),
+      await page.locator("#guest-responses .task:visible").innerText(),
       /Miriam Fisher/,
     );
     await page.click("#guest-nav");

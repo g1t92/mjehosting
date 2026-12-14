@@ -251,7 +251,7 @@ assert.deepEqual(
 );
 assert.equal(mail.length, 1);
 const invitation = mail[0].payload;
-assert.match(invitation.subject, /host_sunday January 3, 2099/);
+assert.match(invitation.subject, /host_sunday January 2, 2099/);
 assert.match(invitation.html, /Hi Alex/);
 assert.match(invitation.html, /Respond &lt;here&gt;/);
 assert(!invitation.html.includes("untrusted.invalid"));

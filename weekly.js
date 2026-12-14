@@ -25,7 +25,7 @@
         timeZone: "UTC",
       });
     byId("kicker").textContent =
-      (host ? "Host" : "Guest") + " · Shabbat, " + date(0);
+      (host ? "Host" : "Guest") + " · Shabbat starting Friday, " + date(-1);
     byId("title").textContent = saved
       ? "Response saved"
       : host

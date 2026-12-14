@@ -92,17 +92,28 @@ const { chromium } = require("playwright");
         b.click();
       });
       await page.getByText(/Accepted by the email provider/).waitFor();
-      await page.goto("https://pilot.test/admin.html");
+      await page.goto("https://pilot.test/admin.html#" + role + "-directory");
+      await page.click("#people-list summary");
+      assert.equal(
+        await page
+          .getByRole("button", { name: "Approve", exact: true })
+          .count(),
+        0,
+      );
+      await page
+        .getByRole("button", { name: "Edit user", exact: true })
+        .click();
       await page.getByRole("button", { name: "Approve", exact: true }).click();
       await page.getByText("Send test welcome", { exact: true }).waitFor();
       assert.equal(sent.length, 1);
       await page.getByText("Send test welcome", { exact: true }).click();
       await page.getByText(/Approval welcome.*Accepted by/).waitFor();
       await page.reload();
+      await page.click("#people-list summary");
       await page.getByText(/Approval welcome.*Accepted by/).waitFor();
       assert.equal(
         await page
-          .locator("#directory")
+          .locator("#people-list")
           .getByText(/Accepted by/)
           .count(),
         2,

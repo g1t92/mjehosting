@@ -119,7 +119,7 @@ function renderWeeklyResponse(parent, personRecord, reply, date) {
     save.onclick = async () => {
       if (save.disabled) return;
       error.textContent = "";
-      if ($("week").value !== selected || week !== selected) {
+      if (selectedWeek() !== selected || week !== selected) {
         error.textContent = "Load the selected week before editing.";
         return;
       }
@@ -169,7 +169,7 @@ function renderWeeklyResponse(parent, personRecord, reply, date) {
             "The response changed. Load the week again before editing.";
           return;
         }
-        if ($("week").value === selected && week === selected) {
+        if (selectedWeek() === selected && week === selected) {
           await load();
           status(
             "Weekly response saved for " + name(personRecord) + " · " + date,

@@ -1,13 +1,23 @@
 // The staff directory and the dashboard use the same registration records.
 // Page with a stable tie-breaker so older registrations remain accessible.
-async function listParticipants(guestsOnly = false) {
-  const filter = guestsOnly ? "&role=eq.guest" : "";
+async function listParticipants(role = null) {
+  const filter =
+    role === "participant"
+      ? "&status=eq.pending"
+      : role
+        ? "&role=eq." + role
+        : "";
+  const columns = role
+    ? "*"
+    : "id,role,first_name,last_name,status,neighborhood,phone,email_consent,sms_consent,share_consent";
   const rows = [];
   const limit = 500;
   for (;;) {
     const batch = await db(
       "mje_participants",
-      "?select=*&order=created_at.desc,id.asc" +
+      "?select=" +
+        columns +
+        "&order=created_at.desc,id.asc" +
         filter +
         "&limit=" +
         limit +
@@ -19,13 +29,13 @@ async function listParticipants(guestsOnly = false) {
   }
 }
 
-const guestDirectory = (() => {
+const peopleDirectory = (() => {
   const get = (id) => document.getElementById(id);
-  const search = get("guest-search"),
-    statusFilter = get("guest-status");
-  const list = get("guest-list"),
-    count = get("guest-count"),
-    refresh = get("guest-refresh");
+  const search = get("people-search"),
+    statusFilter = get("people-status");
+  const list = get("people-list"),
+    count = get("people-count"),
+    refresh = get("people-refresh");
   const states = {
     approved: "Approved",
     pending: "Pending vetting",
@@ -35,19 +45,24 @@ const guestDirectory = (() => {
     timeZone: "America/New_York",
     dateStyle: "medium",
   });
-  let guests = [],
+  let role = null,
+    people = [],
     revision = 0,
-    selected = null;
+    changed = false;
 
-  function addGuest(p) {
+  function addPerson(p, reopen) {
     const details = el("details", undefined, list);
     const summary = el("summary", undefined, details);
-    el("strong", name(p), summary);
+    el(
+      "strong",
+      name(p) + (role === "participant" ? " · " + p.role : ""),
+      summary,
+    );
     el("span", p.email, summary).className = "muted";
     el("span", p.neighborhood, summary).className = "muted";
     el("span", states[p.status], summary).className = "tag " + p.status;
     const info = el("div", undefined, details);
-    info.className = "guest-info";
+    info.className = "people-info";
     el("p", "Phone · " + p.phone, info);
     if (p.created_at)
       el("p", "Registered · " + dates.format(new Date(p.created_at)), info);
@@ -55,24 +70,69 @@ const guestDirectory = (() => {
     const consents = [
       [p.email_consent, "email"],
       [p.sms_consent, "texts"],
-      [p.share_consent, "sharing contact details with a matched host"],
+      [
+        p.role === "guest" && p.share_consent,
+        "sharing contact details with a matched host",
+      ],
     ]
       .filter(([allowed]) => allowed)
       .map(([, label]) => label);
     el("p", "Consent on file · " + (consents.join(", ") || "None"), info);
-    const manage = el("button", "Manage guest", info);
-    manage.type = "button";
-    manage.onclick = () => {
-      selected = p.id;
-      location.hash = p.status === "approved" ? "guests" : p.status;
-    };
+    userEditor(info, p, async (action) => {
+      changed = true;
+      if (get("people-directory").hidden) {
+        await load();
+        changed = false;
+      } else {
+        await loadPeople(role, undefined, p.id);
+        if (!list.childElementCount) return;
+        const result = get("people-result");
+        result.textContent = {
+          updated: "Saved changes for " + name(p) + ".",
+          approved: "Approved " + name(p) + ".",
+          pending: "Returned " + name(p) + " to pending vetting.",
+          rejected: name(p) + " is no longer active.",
+          deleted: "Permanently deleted " + name(p) + ".",
+        }[action];
+        if (action === "approved" && role === "participant") {
+          result.append(" ");
+          el("a", "Open the " + p.role + " directory for the test welcome.", result)
+            .href = "#" + p.role + "-directory";
+        }
+      }
+    });
+    details.addEventListener("toggle", async () => {
+      if (!details.open || info.querySelector(".history")) return;
+      const history = el("section", undefined, info);
+      history.className = "history";
+      el("h3", "Test email history", history);
+      const note = el("p", "Loading history…", history);
+      try {
+        const events = (await pilotHistory.list(p.id, true)).filter(
+          (e) => e.participant_id === p.id,
+        );
+        if (!events.length) {
+          note.textContent = "No test emails yet.";
+          return;
+        }
+        note.remove();
+        for (const event of events) pilotHistory.show(history, event);
+      } catch {
+        note.textContent =
+          "Test email history unavailable. Refresh the list to retry.";
+      }
+    });
+    if (reopen === p.id) {
+      details.open = true;
+      summary.focus();
+    }
   }
 
-  function render() {
+  function render(reopen) {
     if (refresh.disabled) return;
     const query = search.value.trim().toLowerCase();
     const phone = /^[+()\s.\d-]+$/.test(query) ? query.replace(/\D/g, "") : "";
-    const filtered = guests.filter((p) => {
+    const filtered = people.filter((p) => {
       if (statusFilter.value && statusFilter.value !== p.status) return false;
       return (
         [name(p), p.email, p.phone, p.neighborhood].some((v) =>
@@ -84,64 +144,89 @@ const guestDirectory = (() => {
     count.textContent =
       filtered.length +
       " of " +
-      guests.length +
-      " guest" +
-      (guests.length === 1 ? "" : "s");
+      people.length +
+      " " +
+      role +
+      (people.length === 1 ? "" : "s");
     list.replaceChildren();
     if (!filtered.length)
       el(
         "div",
-        guests.length
-          ? "No guests match these filters."
-          : "No guest registrations yet.",
+        people.length
+          ? "No " + role + "s match these filters."
+          : "No " + role + " registrations yet.",
         list,
       ).className = "empty";
-    filtered.forEach(addGuest);
+    filtered.forEach((p) => addPerson(p, reopen));
   }
 
-  async function loadGuests() {
+  async function loadPeople(nextRole = role, preset, reopen) {
+    role = nextRole;
+    const pending = role === "participant";
+    if (preset !== undefined) {
+      search.value = "";
+      statusFilter.value = preset;
+    }
+    get("people-result").textContent = "";
+    get("people-filter-label").hidden = pending;
+    get("people-heading").textContent = pending
+      ? "Pending vetting"
+      : (role === "host" ? "Host" : "Guest") + " directory";
+    get("people-description").textContent = pending
+      ? "Host and guest applications awaiting staff review."
+      : "All " +
+        role +
+        " registrations across all weeks. Open a profile to see details and test email history.";
+    get("people-search-label").textContent = "Search " + role + "s";
     const current = ++revision;
     list.replaceChildren();
-    guests = [];
-    count.textContent = "Loading guests…";
+    people = [];
+    count.textContent = "Loading " + role + "s…";
     refresh.disabled = true;
     try {
       if (!(await staff())) throw Error();
-      const records = await listParticipants(true);
+      const records = await listParticipants(role);
       if (current !== revision) return;
-      guests = records
-        .filter((p) => p.role === "guest")
+      people = records
+        .filter((p) => (pending ? p.status === "pending" : p.role === role))
         .sort(
           (a, b) =>
             a.last_name.localeCompare(b.last_name) ||
             a.first_name.localeCompare(b.first_name),
         );
       refresh.disabled = false;
-      render();
+      render(reopen);
     } catch {
       if (current !== revision) return;
-      guests = [];
+      people = [];
       refresh.disabled = false;
       list.replaceChildren();
       count.textContent =
-        "Couldn’t load the guest directory. Check your staff sign-in and refresh the list.";
+        "Couldn’t load the " +
+        role +
+        " directory. Check your staff sign-in and refresh the list.";
     }
   }
   function close() {
     ++revision;
-    guests = [];
+    people = [];
     list.replaceChildren();
     refresh.disabled = false;
-    const id = selected;
-    selected = null;
-    return id;
+    return changed;
   }
-  search.oninput = statusFilter.onchange = render;
-  refresh.onclick = loadGuests;
-  get("guest-reset").onclick = () => {
-    search.value = statusFilter.value = "";
+  search.oninput = statusFilter.onchange = () => render();
+  refresh.onclick = () => loadPeople(role);
+  get("people-reset").onclick = () => {
+    search.value = "";
+    statusFilter.value = role === "participant" ? "pending" : "";
     render();
     search.focus();
   };
-  return { loadGuests, close };
+  return {
+    loadPeople,
+    close,
+    refreshed: () => {
+      changed = false;
+    },
+  };
 })();

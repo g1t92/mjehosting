@@ -19,6 +19,7 @@ const weeklyLinks = (() => {
   let revision = 0,
     sending = false;
   function clear() {
+    sundaySms.reset();
     open.removeAttribute("href");
     tools.hidden = true;
     message.textContent = "";
@@ -95,25 +96,31 @@ const weeklyLinks = (() => {
       clear();
       const exists = active.has(person.value);
       issue.textContent = exists ? "Replace test link" : "Create test link";
-      if (get("week").value !== week) {
+      if (selectedWeek() !== week) {
         message.textContent = "Load the selected week before creating a link.";
         return;
       }
       if (Date.now() >= deadline.getTime()) {
         message.textContent =
-          "Responses closed. Load a future Saturday to test another week.";
+          "Responses closed. Load a future Friday to test another week.";
         return;
       }
+      sundaySms.bind(
+        eligible.find((p) => p.id === person.value),
+        week,
+        deadline,
+        exists,
+      );
       issue.disabled = revoke.disabled = sending;
       send.disabled = sending || exists;
       revoke.hidden = !exists;
       if (exists)
         message.textContent =
-          "A private link is active. To email another test, replace the link first. This will disable the previous link.";
+          "A private link is active. To create a new test, replace the link first. This will disable the previous link.";
     }
     async function manage(action) {
       const id = person.value;
-      if (get("week").value !== week) return refresh();
+      if (selectedWeek() !== week) return refresh();
       if (
         active.has(id) &&
         !confirm(
@@ -123,6 +130,8 @@ const weeklyLinks = (() => {
         )
       )
         return;
+      const reopenSms = !get("sms-panel").hidden;
+      sundaySms.reset();
       send.disabled = issue.disabled = revoke.disabled = person.disabled = true;
       resultNote.textContent = "";
       message.textContent = "Updating link…";
@@ -141,25 +150,27 @@ const weeklyLinks = (() => {
       if (action === "issue") active.add(id);
       else active.delete(id);
       refresh();
-      if (get("week").value !== week) return;
+      if (selectedWeek() !== week) return;
       if (result.revoked) {
         message.textContent = "Link revoked. Saved responses are unchanged.";
         return;
       }
       open.href = "weekly.html#" + result.token;
       tools.hidden = false;
+      if (reopenSms) get("preview-sms").click();
       send.disabled = sending;
       message.textContent =
-        "Link created. Send the test invitation, open the form or copy this link before leaving the selection.";
+        "Link created. Preview the Sunday text, email the invitation, open the form or copy this link before leaving the selection.";
     }
     person.disabled = revoke.disabled = false;
     send.onclick = async () => {
       if (sending || send.disabled || current !== revision) return;
-      if (get("week").value !== week || Date.now() >= deadline.getTime())
+      if (selectedWeek() !== week || Date.now() >= deadline.getTime())
         return refresh();
       const id = person.value;
       const token = open.hash.slice(1);
       if (active.has(id) && !token) return refresh();
+      sundaySms.reset();
       sending = true;
       send.disabled = person.disabled = issue.disabled = revoke.disabled = true;
       send.textContent = "Sending…";
@@ -184,22 +195,22 @@ const weeklyLinks = (() => {
         send.textContent = "Send test invitation";
       }
       if (current !== revision) {
-        if (get("week").value === week)
+        if (selectedWeek() === week)
           message.textContent =
-            "Load this week again to check invitation history.";
+            "Check invitation history in the participant’s directory profile.";
         return;
       }
-      // Refresh both the private link status and the persisted history.
+      // Refresh the private link status. Profiles load history on demand.
       let loaded = false;
       try {
         await load();
         loaded = true;
       } catch {}
-      if (get("week").value !== week || person.value !== id) return;
+      if (selectedWeek() !== week || person.value !== id) return;
       resultNote.dataset.error = String(!accepted);
       resultNote.textContent = accepted
         ? "Test invitation accepted by the email provider. Check the designated test inbox."
-        : "Test invitation unconfirmed. Check test email history and the inbox before retrying. Only the pilot administrator can send tests.";
+        : "Test invitation unconfirmed. Check the participant’s directory profile and the test inbox before retrying. Only the pilot administrator can send tests.";
       if (!loaded)
         resultNote.textContent +=
           " Load the week again to refresh link status.";

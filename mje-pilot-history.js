@@ -13,7 +13,7 @@ const pilotHistory = (() => {
   };
   const busy = new Set();
 
-  async function list(participantId) {
+  async function list(participantId, includeWeekly = !participantId) {
     const filter = participantId
       ? "&participant_id=eq." + encodeURIComponent(participantId)
       : "";
@@ -22,10 +22,11 @@ const pilotHistory = (() => {
       "?select=id,participant_id,kind,status,attempted_at,created_at,attempts&order=created_at.asc" +
         filter,
     );
-    if (participantId) return lifecycle;
+    if (!includeWeekly) return lifecycle;
     const weekly = db(
       "mje_weekly_test_events",
-      "?select=id,participant_id,shabbat,status,attempted_at,attempts&order=attempted_at.asc",
+      "?select=id,participant_id,shabbat,status,attempted_at,attempts&order=attempted_at.asc" +
+        filter,
     );
     const [events, invitations] = await Promise.all([lifecycle, weekly]);
     return events.concat(
@@ -39,7 +40,7 @@ const pilotHistory = (() => {
     note.setAttribute("role", "status");
     const label =
       event.kind === "weekly"
-        ? "Weekly invitation · Shabbat " + event.shabbat
+        ? "Weekly invitation · Shabbat " + shiftDate(event.shabbat, -1)
         : event.kind === "registration"
           ? "Registration acknowledgment"
           : "Approval welcome";
@@ -108,11 +109,11 @@ const pilotHistory = (() => {
           label +
           " · " +
           states.accepted +
-          ". Refresh the dashboard for history.";
+          ". Check the directory profile for history.";
         button.remove();
       } else {
         note.textContent =
-          "Test not confirmed. Check the inbox and refresh the admin dashboard. Only the pilot administrator can send tests.";
+          "Test not confirmed. Check the inbox and refresh the directory profile. Only the pilot administrator can send tests.";
         button.disabled = false;
       }
     };
@@ -131,7 +132,7 @@ const pilotHistory = (() => {
       /* Registration is already saved. */
     }
     container.textContent =
-      "Test history unavailable. Check the participant in the admin dashboard.";
+      "Test history unavailable. Open the participant’s directory profile.";
   }
   return { list, show, registration };
 })();

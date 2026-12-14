@@ -13,3 +13,9 @@ async function staff(){if(!token)return false;try{return (await db('mje_staff','
 async function login(email,password){const data=await request('/auth/v1/token?grant_type=password','POST',{email,password},false);token=data.access_token; if(!await staff()){token='';throw Error('This account is not authorized for MJE staff access.')} sessionStorage.setItem('mje-preview-token',token)}
 async function logout(){try{await request('/auth/v1/logout','POST')}catch{}token='';sessionStorage.removeItem('mje-preview-token');location.reload()}
 async function register(form,role){if(!await staff())throw Error('Pilot access requires an authorized staff login.');const f=new FormData(form);const [saved]=await db('mje_participants','?select=id','POST',{role,first_name:String(f.get('first')).trim(),last_name:String(f.get('last')).trim(),email:String(f.get('email')).trim().toLowerCase(),phone:String(f.get('phone')).trim(),neighborhood:f.get('area'),connection:role==='guest'?f.get('connection'):null,email_consent:f.get('email_consent')==='on',sms_consent:f.get('sms_consent')==='on',share_consent:role==='guest'&&f.get('share_consent')==='on'},'return=representation');return saved.id;}
+
+function shiftDate(iso, days) {
+  const d = new Date(iso + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0,10);
+}

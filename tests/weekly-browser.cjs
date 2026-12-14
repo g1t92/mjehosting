@@ -28,6 +28,7 @@ const { chromium } = require("playwright"),
       role: i === 0 ? "host" : "guest",
       status: i === 2 ? "pending" : "approved",
       email_consent: true,
+      sms_consent: true,
       share_consent: true,
     }));
     await context.route("**/*", async (r) => {
@@ -44,6 +45,26 @@ const { chromium } = require("playwright"),
       }
       const reply = (json) =>
         r.fulfill({ json, headers: { "access-control-allow-origin": "*" } });
+      if (path === "functions/v1/mje-test-sms") {
+        const payload = req.postDataJSON();
+        assert.equal(req.headers().authorization, "Bearer fake");
+        assert.equal(payload.action, "preview");
+        assert.equal(payload.week, "2099-01-03");
+        const who = people.find((p) => p.id === payload.participant);
+        if (payload.token) assert.equal(links.get(payload.token).id, who.id);
+        return reply({
+          prefix:
+            "[TEST] MJE Shabbat Connections\nHi " +
+            who.first_name +
+            "! " +
+            (who.role === "host"
+              ? "Can you host"
+              : "Would you like to join us") +
+            " for Shabbat starting Fri, Jan 2? Choose Friday dinner, Shabbat lunch or both by Tue 9 PM ET.\n",
+          suffix: "\nReply STOP to opt out.",
+          enabled: false,
+        });
+      }
       if (path === "functions/v1/mje-weekly") {
         const { action, token, participant, week, friday, lunch, notes } =
           req.postDataJSON();
@@ -138,22 +159,45 @@ const { chromium } = require("playwright"),
       sessionStorage.setItem("mje-preview-token", "fake"),
     );
     await page.goto("https://pilot.test/admin.html");
-    await page.fill("#week", "2099-01-03");
+    await page.fill("#week", "2099-01-02");
     await page.click("#refresh");
-    await page.getByText(/Weekly dashboard · Jan 3/).waitFor();
+    await page.getByText(/Weekly dashboard · Jan 2/).waitFor();
     assert.equal(await page.locator("#weekly-person option").count(), 2);
     for (const id of ["1", "2"]) {
       await page.selectOption("#weekly-person", id);
-      await page.click("#issue-link");
+      assert(await page.locator("#sms-panel").isHidden());
+      const issued = actions.filter((a) => a === "issue").length;
+      await page.click("#preview-sms");
+      await page.getByText(/Private response link/).waitFor();
+      assert.equal(actions.filter((a) => a === "issue").length, issued);
+      assert(await page.locator("#send-sms").isHidden());
+      await page.click("#sms-link-action");
       await page.waitForSelector("#open-reply");
+      await page.waitForSelector("#sms-bubble a");
+      assert(
+        await page.evaluate(
+          () =>
+            document.querySelector("#sms-bubble a").href ===
+            document.getElementById("open-reply").href,
+        ),
+      );
+      assert.match(await page.textContent("#sms-note"), /No text was sent/);
+      assert.equal(
+        await page.textContent("#sms-bubble a"),
+        id === "1" ? "Share availability" : "Request a meal",
+      );
+      assert(await page.locator("#send-sms").isHidden());
       if (process.env.SCREENSHOTS)
         await page.locator("#weekly-links").screenshot({ path: "links.png" });
       const [form] = await Promise.all([
         context.waitForEvent("page"),
-        page.click("#open-reply"),
+        page.click(id === "1" ? "#open-reply" : "#sms-bubble a"),
       ]);
       await form.waitForSelector("#reply");
       assert(!form.url().includes("#"));
+      assert.match(await form.textContent("#kicker"), /Friday, January 2/);
+      assert.equal(await form.textContent("#friDate"), "January 2");
+      assert.equal(await form.textContent("#satDate"), "January 3");
       for (const width of [320, 375, 960]) {
         await form.setViewportSize({ width, height: 860 });
         assert(
@@ -205,7 +249,7 @@ const { chromium } = require("playwright"),
     );
     assert.equal(actions.filter((a) => a === "save").length, 4);
     await page.getByRole("button", { name: "Edit availability" }).click();
-    await page.locator("#hosts .meal-fields input").first().fill("4");
+    await page.locator("#host-responses .meal-fields input").first().fill("4");
     await page.getByRole("button", { name: "Save changes" }).first().click();
     await page
       .locator("#directory [role=alert]")
@@ -272,10 +316,17 @@ const { chromium } = require("playwright"),
       .locator("#invite-result")
       .filter({ hasText: "accepted" })
       .waitFor();
+    assert.doesNotMatch(
+      await page.locator("#directory").innerText(),
+      /Weekly invitation|Edit user|Test email history/,
+    );
+    await page.click("#guest-nav");
+    await page.locator("#people-list summary").first().click();
     await page
-      .locator("#directory")
-      .getByText(/Weekly invitation · Shabbat 2099-01-03/)
+      .locator("#people-list")
+      .getByText(/Weekly invitation · Shabbat 2099-01-02/)
       .waitFor();
+    await page.click("#dashboard-nav");
     assert.deepEqual(mail, [
       { weekly: { participant: "2", week: "2099-01-03" } },
     ]);

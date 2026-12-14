@@ -171,13 +171,15 @@ export function createHandler(
         const samples: Record<string, string> = {
           first_name: firstName,
           shabbat_date: weekly
-            ? new Date(weekly.week + "T12:00:00Z").toLocaleDateString("en-US", {
+            ? new Date(
+                Date.parse(weekly.week + "T12:00:00Z") - 86400000,
+              ).toLocaleDateString("en-US", {
                 month: "long",
                 day: "numeric",
                 year: "numeric",
                 timeZone: "UTC",
               })
-            : "December 19, 2026",
+            : "December 18, 2026",
           meal: "Friday night dinner",
           guest_matches: "Example guest — Friday night dinner — 212-555-0100",
           host_registration_url: "[Host registration link — pending launch]",

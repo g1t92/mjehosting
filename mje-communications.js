@@ -2,7 +2,7 @@
 const $c=id=>document.getElementById(id);
 let templates=[], current=null, dirty=false;
 const fields=['subject','body','cta_label','cta_url','status'];
-const samples={first_name:'Alex',shabbat_date:'December 19, 2026',meal:'Friday night dinner',guest_matches:'Example guest — Friday night dinner — 212-555-0100',host_registration_url:'[Host registration link — pending launch]',guest_registration_url:'[Guest registration link — pending launch]',weekly_url:'[Personalized weekly link — not yet active]'};
+const samples={first_name:'Alex',shabbat_date:'December 18, 2026',meal:'Friday night dinner',guest_matches:'Example guest — Friday night dinner — 212-555-0100',host_registration_url:'[Host registration link — pending launch]',guest_registration_url:'[Guest registration link — pending launch]',weekly_url:'[Personalized weekly link — not yet active]'};
 const fill=s=>s.replace(/\{\{(\w+)\}\}/g,(m,k)=>samples[k]??m);
 const val=k=>$c('comm_'+k).value;
 const message=s=>{$c('comm_statusmsg').textContent=s};
