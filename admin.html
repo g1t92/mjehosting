@@ -6,11 +6,20 @@
 #participant-summary h2, .week-heading h2 { margin: 0; }
 #participant-summary .stats { grid-template-columns: repeat(3,minmax(0,1fr)); margin: 12px 0 0; }
 #participant-summary .stat { background: #e6f3f1; border-color: #d4e8e4; }
-#weekly-stats { grid-template-columns: repeat(4,minmax(0,1fr)); margin: 12px 0 20px; }
+#weekly-stats { grid-template-columns: repeat(6,minmax(0,1fr)); margin: 12px 0 8px; }
 .week-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; }
+#weekly-stats .stat {grid-column:span 2}
+#weekly-stats .stat:nth-child(-n+2) {grid-column:span 3}
+#weekly-stats .stat:nth-child(2) {border-color:#b6dad2;background:#edf8f5}
+#weekly-stats .meal-counts {display:flex;flex-wrap:wrap;gap:2px 18px;color:var(--muted);font-size:13px}
+#invite-result {color:var(--green)}
+#invite-result[data-error=true] {color:#942c2c}
 .week-heading label { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
 @media(max-width:760px) {
-  #weekly-stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  #weekly-stats .stat {padding:10px;line-height:1.3}
+  #weekly-stats small {display:block; text-wrap:balance}
+  #weekly-stats .stat:nth-child(n+3) small {min-height:2.6em}
+  #weekly-stats .stat:nth-child(n+3) {text-align:center;padding-inline:4px}
   .stats { gap:8px; }
   .stat { padding:12px; }
 }
@@ -34,20 +43,23 @@
 <div class="week-heading"><h2 id="weekly-title">Weekly dashboard</h2>
 <div class="row"><label>Shabbat date (Saturday) <input type="date" id="week" required></label><button id="refresh">Load week</button></div></div>
 <div id="weekly-stats" class="stats"></div>
+<small>Offered seats are all the seats hosts volunteered. Suggested and approved matches each reserve a seat. Cancelling a match makes that seat available again.</small>
 <section class="panel" id="weekly-links">
 <h3>Weekly response links</h3>
 <p id="weekly-counts"></p>
 <p class="muted" id="weekly-cutoff"></p>
 <div class="week-actions">
 <label>Approved participant<select id="weekly-person"></select></label>
-<button type="button" id="issue-link" disabled>Create test link</button>
-<button type="button" id="revoke-link" hidden>Revoke link</button>
+<button type="button" id="send-invite" disabled>Send test invitation</button>
+<button type="button" class="secondary" id="issue-link" disabled>Create test link</button>
+<button type="button" class="secondary danger" id="revoke-link" hidden>Revoke link</button>
 </div>
+<p id="invite-result" role="status"></p>
 <p id="link-message" role="status"></p>
 <div class="week-actions" id="link-tools" hidden>
 <a id="open-reply" target="_blank" rel="noopener noreferrer">Open response form</a>
 <button type="button" class="secondary" id="copy-reply">Copy private link</button>
 </div>
-<small>No emails or texts are sent. Anyone with the link and pilot access can edit this response until the deadline. Load the week again to see changes.</small>
+<small>Only the pilot administrator can send a test invitation to the designated test inbox. Creating a link alone sends nothing. Anyone with the link and pilot access can edit this response until the deadline.</small>
 </section>
 </section><p class="small">Pilot email history appears with each participant. Only the pilot administrator can send tests to the designated inbox. Participants receive no messages.</p><div id="directory"></div><h2>Matching</h2><button id="generate">Generate suggested matches</button><div id="matches"></div></section></main><script src="mje-live.js"></script><script src="mje-pilot-history.js"></script><script src="mje-weekly-admin.js"></script><script src="mje-admin-live.js"></script><script src="mje-communications.js"></script></body></html>

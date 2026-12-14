@@ -14,16 +14,20 @@ const weeklyLinks = (() => {
       true,
       null,
     );
-  let revision = 0;
+  const send = get("send-invite"),
+    resultNote = get("invite-result");
+  let revision = 0,
+    sending = false;
   function clear() {
     open.removeAttribute("href");
     tools.hidden = true;
     message.textContent = "";
-    issue.disabled = true;
+    send.disabled = issue.disabled = true;
     revoke.hidden = true;
   }
   async function render(week, approved, responses) {
     const current = ++revision;
+    resultNote.textContent = "";
     clear();
     const prior = person.value;
     const eligible = approved.filter(
@@ -100,11 +104,12 @@ const weeklyLinks = (() => {
           "Responses closed. Load a future Saturday to test another week.";
         return;
       }
-      issue.disabled = false;
+      issue.disabled = revoke.disabled = sending;
+      send.disabled = sending || exists;
       revoke.hidden = !exists;
       if (exists)
         message.textContent =
-          "A link is active. Replacing it immediately disables the old link.";
+          "A private link is active. To email another test, replace the link first. This will disable the previous link.";
     }
     async function manage(action) {
       const id = person.value;
@@ -118,7 +123,8 @@ const weeklyLinks = (() => {
         )
       )
         return;
-      issue.disabled = revoke.disabled = person.disabled = true;
+      send.disabled = issue.disabled = revoke.disabled = person.disabled = true;
+      resultNote.textContent = "";
       message.textContent = "Updating link…";
       let result;
       try {
@@ -142,17 +148,73 @@ const weeklyLinks = (() => {
       }
       open.href = "weekly.html#" + result.token;
       tools.hidden = false;
+      send.disabled = sending;
       message.textContent =
-        "Link created. Open or copy it before leaving this selection.";
+        "Link created. Send the test invitation, open the form or copy this link before leaving the selection.";
     }
     person.disabled = revoke.disabled = false;
-    person.onchange = refresh;
+    send.onclick = async () => {
+      if (sending || send.disabled || current !== revision) return;
+      if (get("week").value !== week || Date.now() >= deadline.getTime())
+        return refresh();
+      const id = person.value;
+      const token = open.hash.slice(1);
+      if (active.has(id) && !token) return refresh();
+      sending = true;
+      send.disabled = person.disabled = issue.disabled = revoke.disabled = true;
+      send.textContent = "Sending…";
+      message.textContent = "";
+      resultNote.dataset.error = "false";
+      resultNote.textContent =
+        "Sending the weekly invitation to the test inbox…";
+      let accepted = false;
+      try {
+        const result = await request(
+          "/functions/v1/mje-test-email",
+          "POST",
+          { weekly: { participant: id, week, token: token || undefined } },
+          true,
+          null,
+        );
+        accepted = result?.accepted === true;
+      } catch {
+        // A lost response may mean the provider already accepted the message.
+      } finally {
+        sending = false;
+        send.textContent = "Send test invitation";
+      }
+      if (current !== revision) {
+        if (get("week").value === week)
+          message.textContent =
+            "Load this week again to check invitation history.";
+        return;
+      }
+      // Refresh both the private link status and the persisted history.
+      let loaded = false;
+      try {
+        await load();
+        loaded = true;
+      } catch {}
+      if (get("week").value !== week || person.value !== id) return;
+      resultNote.dataset.error = String(!accepted);
+      resultNote.textContent = accepted
+        ? "Test invitation accepted by the email provider. Check the designated test inbox."
+        : "Test invitation unconfirmed. Check test email history and the inbox before retrying. Only the pilot administrator can send tests.";
+      if (!loaded)
+        resultNote.textContent +=
+          " Load the week again to refresh link status.";
+    };
+    person.onchange = () => {
+      resultNote.textContent = "";
+      refresh();
+    };
     issue.onclick = () => manage("issue");
     revoke.onclick = () => manage("revoke");
     refresh();
   }
   get("week").addEventListener("change", () => {
     ++revision;
+    resultNote.textContent = "";
     clear();
     person.disabled = true;
     message.textContent = "Load the selected week to manage links.";

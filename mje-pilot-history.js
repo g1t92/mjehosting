@@ -17,10 +17,19 @@ const pilotHistory = (() => {
     const filter = participantId
       ? "&participant_id=eq." + encodeURIComponent(participantId)
       : "";
-    return db(
+    const lifecycle = db(
       "mje_pilot_email_events",
       "?select=id,participant_id,kind,status,attempted_at,created_at,attempts&order=created_at.asc" +
         filter,
+    );
+    if (participantId) return lifecycle;
+    const weekly = db(
+      "mje_weekly_test_events",
+      "?select=id,participant_id,shabbat,status,attempted_at,attempts&order=attempted_at.asc",
+    );
+    const [events, invitations] = await Promise.all([lifecycle, weekly]);
+    return events.concat(
+      invitations.map((event) => ({ ...event, kind: "weekly" })),
     );
   }
 
@@ -29,9 +38,11 @@ const pilotHistory = (() => {
     const note = document.createElement("p");
     note.setAttribute("role", "status");
     const label =
-      event.kind === "registration"
-        ? "Registration acknowledgment"
-        : "Approval welcome";
+      event.kind === "weekly"
+        ? "Weekly invitation · Shabbat " + event.shabbat
+        : event.kind === "registration"
+          ? "Registration acknowledgment"
+          : "Approval welcome";
     const timestamp = new Date(event.attempted_at || event.created_at);
     const unconfirmed =
       event.status === "sending" && Date.now() - timestamp.getTime() > 120000;
@@ -44,6 +55,11 @@ const pilotHistory = (() => {
       (event.attempts > 1 ? " · Attempts " + event.attempts : "");
     row.append(note);
     parent.append(row);
+    if (event.kind === "weekly") {
+      if (event.status === "failed")
+        note.textContent += " Use Weekly response links to retry.";
+      return;
+    }
     if (!["ready", "failed"].includes(event.status)) return;
 
     const button = document.createElement("button");

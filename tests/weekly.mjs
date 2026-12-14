@@ -1,3 +1,4 @@
+import { createHandler } from "../supabase/functions/mje-test-email/handler.ts";
 // Offline integration checks with a temporary Postgres and mocked Auth.
 import { PGlite } from "@electric-sql/pglite";
 import { readFileSync, readdirSync } from "node:fs";
@@ -149,5 +150,153 @@ assert.equal((await read(g)).error, "unavailable");
 const exp = (await manage("issue")).token;
 await db.exec("update mje_invites set expires_at=now()-interval '1 minute'");
 assert.equal((await read(exp)).error, "unavailable");
+// Connect the weekly token handler and test mailer to the same disposable DB.
+await db.exec(
+  "reset role; alter role service_role bypassrls; create schema auth; create function auth.uid() returns uuid language sql as 'select null::uuid'; grant select on mje_staff to authenticated;",
+);
+await db.exec(
+  readFileSync(
+    dir + readdirSync(dir).find((s) => s.endsWith("_weekly_test_email.sql")),
+    "utf8",
+  ),
+);
+await db.exec("set role authenticated");
+await assert.rejects(
+  db.query("select link_digest from mje_weekly_test_events"),
+  /permission denied/,
+);
+await assert.rejects(
+  db.query("select * from mje_claim_weekly_test($1,$2,$3,'hash',false)", [
+    staff,
+    host,
+    week,
+  ]),
+  /permission denied/,
+);
+await db.exec("set role service_role");
+const weeklyFetch = globalThis.fetch,
+  mail = [];
+let mode = "ok";
+const inbox = "pilot@example.test";
+const mailer = createHandler(
+  staff,
+  inbox,
+  [{ content_id: "mje-logo" }, { content_id: "shabbat-logo" }],
+  (k) => (k === "SUPABASE_URL" ? "https://test.invalid" : "mock"),
+);
+globalThis.fetch = async (url, opts) => {
+  if (url.endsWith("/auth/v1/user"))
+    return Response.json({ id: mode === "wrong" ? host : staff, email: inbox });
+  if (url.includes("mje_staff?")) return Response.json([{ user_id: staff }]);
+  if (url.includes("/rpc/mje_claim_weekly_test")) {
+    assert.equal(opts.headers.Authorization, "Bearer mock");
+    const args = JSON.parse(opts.body);
+    assert.equal(args.staff_id, staff);
+    const r = await db.query(
+      "select * from mje_claim_weekly_test($1,$2,$3,$4,$5)",
+      [args.staff_id, args.pid, args.wk, args.digest_hex, args.create_link],
+    );
+    return Response.json(r.rows);
+  }
+  if (url.includes("mje_email_templates?")) {
+    const template = url.split("eq.").pop();
+    return Response.json([
+      {
+        subject: template + " {{shabbat_date}}",
+        body: "Hi {{first_name}}",
+        cta_label: "Respond <here>",
+        cta_url: "https://untrusted.invalid",
+      },
+    ]);
+  }
+  if (url.includes("mje_weekly_test_events?")) {
+    const { status, provider_id } = JSON.parse(opts.body);
+    const r = await db.query(
+      "update mje_weekly_test_events set status=$1,provider_id=$2 where id=$3 and status='sending' returning id",
+      [status, provider_id, url.split("id=eq.")[1].split("&")[0]],
+    );
+    return Response.json(r.rows);
+  }
+  if (url === "https://api.resend.com/emails") {
+    mail.push({
+      payload: JSON.parse(opts.body),
+      key: opts.headers["Idempotency-Key"],
+    });
+    if (mode === "lost") throw Error("timeout");
+    if (mode === "failed") return Response.json({}, { status: 422 });
+    return Response.json({ id: "provider" });
+  }
+  return weeklyFetch(url, opts);
+};
+const send = async (participant, options = {}) =>
+  (
+    await mailer(
+      new Request("https://edge.test", {
+        method: "POST",
+        headers: { Authorization: "Bearer valid" },
+        body: JSON.stringify({ weekly: { participant, week, ...options } }),
+      }),
+    )
+  ).status;
+mode = "wrong";
+assert.equal(await send(host), 403);
+mode = "ok";
+assert.equal(await send(host, { to: "someone@example.test" }), 400);
+assert.equal(await send(host, { week: "2020-01-04" }), 409);
+assert.equal(await send(host, { token: exp }), 409);
+assert.equal(mail.length, 0);
+assert.deepEqual(
+  (await Promise.all([send(host), send(host)])).sort(),
+  [200, 409],
+);
+assert.equal(mail.length, 1);
+const invitation = mail[0].payload;
+assert.match(invitation.subject, /host_sunday January 3, 2099/);
+assert.match(invitation.html, /Hi Alex/);
+assert.match(invitation.html, /Respond &lt;here&gt;/);
+assert(!invitation.html.includes("untrusted.invalid"));
+assert.equal(invitation.attachments.length, 2);
+assert.deepEqual(invitation.to, [inbox]);
+const sentToken = invitation.html.match(
+  /href="https:\/\/mjehosting-git-functional-mvp-mje6\.vercel\.app\/weekly\.html#([a-f0-9]{64})"/,
+)[1];
+assert(invitation.text.includes(sentToken));
+assert.equal((await read(sentToken)).week, week);
+assert.equal(await send(host, { token: sentToken }), 409);
+const guestToken = (await manage("issue", guest)).token;
+assert.equal(await send(host, { token: guestToken }), 409);
+assert.equal(await send(guest, { token: guestToken, week: "2099-07-04" }), 409);
+mode = "failed";
+assert.equal(await send(guest, { token: guestToken }), 502);
+mode = "ok";
+assert.equal(await send(guest, { token: guestToken }), 200);
+assert.equal(mail[1].key, mail[2].key);
+assert.match(mail[2].payload.html, /Hi Sam/);
+assert.match(mail[2].payload.subject, /guest_sunday/);
+assert(mail[2].payload.text.includes(guestToken));
+const replaced = (await manage("issue", guest)).token;
+assert.equal((await read(guestToken)).error, "unavailable");
+mode = "lost";
+assert.equal(await send(guest, { token: replaced }), 500);
+assert.equal(await send(guest, { token: replaced }), 409);
+assert.equal(mail.length, 4);
+const history = (
+  await db.query(
+    "select status,attempts from mje_weekly_test_events order by attempted_at",
+  )
+).rows;
+assert.deepEqual(history, [
+  { status: "accepted", attempts: 1 },
+  { status: "accepted", attempts: 2 },
+  { status: "unknown", attempts: 1 },
+]);
+await db.exec("set role authenticated");
+assert.deepEqual(
+  (await db.query("select id from mje_weekly_test_events")).rows,
+  [],
+);
+console.log(
+  "Manual weekly test inbox, links, history and duplicate checks passed",
+);
 await db.close();
 console.log("Weekly link, cutoff, consent, conflict and meal checks passed");

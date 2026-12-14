@@ -71,16 +71,34 @@ export function createHandler(
         Object.keys(input).length !== 1
       )
         return json({ error: "Select one test." }, 400);
-      const eventId = input.event_id;
+      let eventId = input.event_id;
+      const weekly = input.weekly;
+      const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
+      if (
+        weekly !== undefined &&
+        (!weekly ||
+          typeof weekly.participant !== "string" ||
+          !uuid.test(weekly.participant) ||
+          typeof weekly.week !== "string" ||
+          !/^\d{4}-\d{2}-\d{2}$/.test(weekly.week) ||
+          (weekly.token !== undefined &&
+            (typeof weekly.token !== "string" ||
+              !/^[a-f0-9]{64}$/.test(weekly.token))) ||
+          Object.keys(weekly).some(
+            (k) => !["participant", "week", "token"].includes(k),
+          ))
+      )
+        return json({ error: "Invalid weekly invitation." }, 400);
+      let weeklyUrl = "";
       if (
         eventId !== undefined &&
-        (typeof eventId !== "string" ||
-          !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(eventId))
+        (typeof eventId !== "string" || !uuid.test(eventId))
       )
         return json({ error: "Invalid event." }, 400);
       let template_id = input.template_id;
       if (
         !eventId &&
+        !weekly &&
         (typeof template_id !== "string" || !/^[a-z_]{1,50}$/.test(template_id))
       )
         return json({ error: "Choose a valid template" }, 400);
@@ -89,7 +107,7 @@ export function createHandler(
       if (!apiKey) return json({ error: "Test email unavailable." }, 503);
       let firstName = "Alex";
       let serviceHeaders: Record<string, string> | undefined;
-      if (eventId) {
+      if (eventId || weekly) {
         const key = env("SUPABASE_SERVICE_ROLE_KEY");
         if (!key) return json({ error: "Test email unavailable." }, 503);
         serviceHeaders = {
@@ -97,15 +115,42 @@ export function createHandler(
           Authorization: "Bearer " + key,
           "Content-Type": "application/json",
         };
-        const claim = await fetch(base + "/rest/v1/rpc/mje_claim_pilot_email", {
+        let rpc = "mje_claim_pilot_email";
+        let params: Record<string, unknown> = { event_id: eventId };
+        if (weekly) {
+          // A supplied token must match the current invite. A new one can
+          // only be claimed when there is no active link for this week.
+          const hex = (bytes: Uint8Array) =>
+            Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+          const token =
+            weekly.token ?? hex(crypto.getRandomValues(new Uint8Array(32)));
+          weeklyUrl = origin + "/weekly.html#" + token;
+          rpc = "mje_claim_weekly_test";
+          params = {
+            staff_id: user.id,
+            pid: weekly.participant,
+            wk: weekly.week,
+            digest_hex: hex(
+              new Uint8Array(
+                await crypto.subtle.digest(
+                  "SHA-256",
+                  new TextEncoder().encode(token),
+                ),
+              ),
+            ),
+            create_link: weekly.token === undefined,
+          };
+        }
+        const claim = await fetch(base + "/rest/v1/rpc/" + rpc, {
           method: "POST",
           headers: serviceHeaders,
-          body: JSON.stringify({ event_id: eventId }),
+          body: JSON.stringify(params),
         });
         if (!claim.ok) return json({ error: "Cannot start test." }, 502);
         const [event] = await claim.json();
         if (!event)
           return json({ error: "Test unavailable or already attempted." }, 409);
+        if (weekly) eventId = event.event_id;
         firstName = event.first_name;
         template_id = event.template_id;
       }
@@ -125,7 +170,14 @@ export function createHandler(
         if (!t) return json({ error: "Template not found" }, 404);
         const samples: Record<string, string> = {
           first_name: firstName,
-          shabbat_date: "December 19, 2026",
+          shabbat_date: weekly
+            ? new Date(weekly.week + "T12:00:00Z").toLocaleDateString("en-US", {
+                month: "long",
+                day: "numeric",
+                year: "numeric",
+                timeZone: "UTC",
+              })
+            : "December 19, 2026",
           meal: "Friday night dinner",
           guest_matches: "Example guest — Friday night dinner — 212-555-0100",
           host_registration_url: "[Host registration link — pending launch]",
@@ -137,21 +189,37 @@ export function createHandler(
             Object.hasOwn(samples, k) ? samples[k] : m,
           );
         const subject = "[TEST] " + fill(t.subject).replace(/[\r\n]+/g, " ");
+        // Only the server-built button and plain-text CTA get the private
+        // address. Never interpolate a raw token into editable content.
+        const banner = weekly
+          ? "TEST INVITATION — private pilot link · Vercel access required"
+          : "TEST MESSAGE — fictional details; links inactive";
         const body = fill(t.body);
-        const cta = t.cta_label
-          ? "\n\n" + fill(t.cta_label) + " — " + fill(t.cta_url)
-          : "";
+        const label = fill(t.cta_label || "Respond for Shabbat");
+        const cta = weekly
+          ? "\n\n" + label + "\n" + weeklyUrl
+          : t.cta_label
+            ? "\n\n" + fill(t.cta_label) + " — " + fill(t.cta_url)
+            : "";
         const html =
-          '<div style="max-width:580px;margin:auto;font-family:Arial,sans-serif;color:#22343b;padding:24px;border:1px solid #d9e4e1;border-radius:12px"><div style="text-align:center;background-color:#ffffff;font-size:0;padding:4px 0"><img src="cid:mje-logo" alt="MJE" width="108" height="59" style="display:inline-block;vertical-align:middle;margin:6px 12px;border:0"><img src="cid:shabbat-logo" alt="Shabbat Connections" width="184" height="44" style="display:inline-block;vertical-align:middle;margin:6px 12px;border:0;font:bold 15px Arial,sans-serif;color:#176a76"></div><p style="font-size:12px;color:#526872">TEST MESSAGE — fictional details; links inactive</p><hr style="border:0;border-top:1px solid #d9e4e1"><div style="line-height:1.65">' +
+          '<div style="max-width:580px;margin:auto;font-family:Arial,sans-serif;color:#22343b;padding:24px;border:1px solid #d9e4e1;border-radius:12px"><div style="text-align:center;background-color:#ffffff;font-size:0;padding:4px 0"><img src="cid:mje-logo" alt="MJE" width="108" height="59" style="display:inline-block;vertical-align:middle;margin:6px 12px;border:0"><img src="cid:shabbat-logo" alt="Shabbat Connections" width="184" height="44" style="display:inline-block;vertical-align:middle;margin:6px 12px;border:0;font:bold 15px Arial,sans-serif;color:#176a76"></div><p style="font-size:12px;color:#526872">' +
+          esc(banner) +
+          '</p><hr style="border:0;border-top:1px solid #d9e4e1"><div style="line-height:1.65">' +
           esc(body).replace(/\n/g, "<br>") +
           "</div>" +
-          (t.cta_label
-            ? '<p style="background:#176a76;color:white;padding:12px;text-align:center;border-radius:6px">' +
-              esc(fill(t.cta_label)) +
-              '</p><p style="font-size:12px">' +
-              esc(fill(t.cta_url)) +
-              "</p>"
-            : "") +
+          (weekly
+            ? '<p><a style="display:block;background:#176a76;color:#fff;padding:14px;text-align:center;border-radius:6px;text-decoration:none;font-weight:bold" href="' +
+              esc(weeklyUrl) +
+              '">' +
+              esc(label) +
+              '</a></p><p style="font-size:12px">Keep this link private. It lets you edit this response until Tuesday at 9 PM Eastern.</p>'
+            : t.cta_label
+              ? '<p style="background:#176a76;color:white;padding:12px;text-align:center;border-radius:6px">' +
+                esc(fill(t.cta_label)) +
+                '</p><p style="font-size:12px">' +
+                esc(fill(t.cta_url)) +
+                "</p>"
+              : "") +
           '<hr style="border:0;border-top:1px solid #d9e4e1"><small>Manhattan Jewish Experience · Test only</small></div>';
 
         const sendHeaders: Record<string, string> = {
@@ -168,10 +236,7 @@ export function createHandler(
             from: "MJE Shabbat Connections <onboarding@resend.dev>",
             to: [inbox],
             subject,
-            text:
-              "TEST MESSAGE — fictional details; links inactive\n\n" +
-              body +
-              cta,
+            text: banner + "\n\n" + body + cta,
             html,
             attachments: logos,
           }),
@@ -191,7 +256,9 @@ export function createHandler(
         if (eventId && serviceHeaders) {
           const saved = await fetch(
             base +
-              "/rest/v1/mje_pilot_email_events?id=eq." +
+              (weekly
+                ? "/rest/v1/mje_weekly_test_events?id=eq."
+                : "/rest/v1/mje_pilot_email_events?id=eq.") +
               eventId +
               "&status=eq.sending&select=id",
             {

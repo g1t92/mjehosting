@@ -17,11 +17,17 @@ function name(p){return p?p.first_name+' '+p.last_name:'Unknown participant'}
 function renderStats(id, entries) {
   const stats = $(id);
   stats.replaceChildren();
-  for (const [label, value] of entries) {
+  for (const [label, value, meals] of entries) {
     const tile = el('div', undefined, stats);
     tile.className = 'stat';
     el('small', label, tile);
     el('strong', String(value), tile);
+    if (meals) {
+      const breakdown=el('div',undefined,tile);
+      breakdown.className='meal-counts';
+      el('span','Friday dinner · '+meals[0],breakdown);
+      el('span','Shabbat lunch · '+meals[1],breakdown);
+    }
   }
 }
 function render(){
@@ -37,8 +43,13 @@ function render(){
   ]);
   const date = new Date(week+'T00:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
   $('weekly-title').textContent='Weekly dashboard · '+date;
+  const seatMetric=(label,count)=>{
+    const meals=['friday','lunch'].map(meal=>approvedHosts.reduce((sum,p)=>sum+count(p,meal),0));
+    return [label,meals[0]+meals[1],meals];
+  };
   renderStats('weekly-stats', [
-    ['Available seats',approvedHosts.reduce((n,p)=>n+remaining(p,'friday')+remaining(p,'lunch'),0)],
+    seatMetric('Offered seats',(p,meal)=>response(p.id)[field(meal)]),
+    seatMetric('Available seats',remaining),
     ['Guest requests',approvedGuests.reduce((n,p)=>n+response(p.id).friday_seats+response(p.id).lunch_seats,0)],
     ['Suggested matches',matches.filter(x=>x.status==='suggested').length],
     ['Approved matches',matches.filter(x=>x.status==='approved').length]
@@ -55,6 +66,8 @@ else if(events.length){
 const reply=responses.find(r=>r.participant_id===p.id);
 if(p.status==='approved'){
   el('p',!reply?'Awaiting weekly response':reply.friday_seats||reply.lunch_seats?'Weekly response saved':'Unavailable this week',details);
+  if(role==='host' && reply)el('p','Available seats · Friday dinner '+remaining(p,'friday')+' of '+reply.friday_seats+
+    ' · Shabbat lunch '+remaining(p,'lunch')+' of '+reply.lunch_seats,details);
   if(reply?.notes)el('p','Notes · '+reply.notes,details);
 }
 const availability=el('div',undefined,details);availability.style.cssText='display:flex;flex-wrap:wrap;align-items:end;gap:16px;margin:16px 0';const inputs={};for(const m of ['friday','lunch']){const l=el('label',m==='friday'?'Friday seats':'Lunch seats',availability),i=el('input',undefined,l);l.style.cssText='display:flex;flex-direction:column;gap:6px';i.style.cssText='width:100px;min-height:42px;padding:8px;border:1px solid #bdcbd0;border-radius:8px';i.type='number';i.min=0;i.max=role==='host'?30:1;i.value=response(p.id)[field(m)];inputs[m]=i}button(availability,'Save weekly response',async()=>{if($('week').value!==week)throw Error('Load the selected week first.');const a=Number(inputs.friday.value),b=Number(inputs.lunch.value);if(!inputs.friday.checkValidity()||!inputs.lunch.checkValidity()||!Number.isInteger(a)||!Number.isInteger(b))throw Error('Invalid seat count');

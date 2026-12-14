@@ -12,6 +12,10 @@ const { chromium } = require("playwright"),
     });
     const page = await context.newPage();
     context.setDefaultTimeout(4000);
+    const matches = [],
+      history = [],
+      mail = [];
+    let mailFailed = false;
     const errors = [],
       answers = new Map(),
       links = new Map(),
@@ -88,6 +92,30 @@ const { chromium } = require("playwright"),
           lunch: previous?.lunch_seats ?? null,
           notes: previous?.notes,
         });
+      }
+      if (path.endsWith("mje_matches")) return reply(matches);
+      if (path.endsWith("mje_weekly_test_events")) return reply(history);
+      if (path === "functions/v1/mje-test-email") {
+        assert.equal(req.headers().authorization, "Bearer fake");
+        const body = req.postDataJSON();
+        mail.push(body);
+        const { participant, week, token } = body.weekly;
+        if (mailFailed)
+          return r.fulfill({
+            status: 403,
+            json: {},
+            headers: { "access-control-allow-origin": "*" },
+          });
+        await new Promise((resolve) => setTimeout(resolve, 150));
+        if (!token) links.set("new", { id: participant });
+        history.push({
+          participant_id: participant,
+          shabbat: week,
+          status: "accepted",
+          attempted_at: new Date().toISOString(),
+          attempts: 1,
+        });
+        return reply({ accepted: true });
       }
       if (path.endsWith("mje_staff")) return reply([{ user_id: "fake" }]);
       if (path.endsWith("mje_participants")) return reply(people);
@@ -173,7 +201,7 @@ const { chromium } = require("playwright"),
     assert.match(await page.textContent("#weekly-counts"), /1 unavailable/);
     assert.deepEqual(
       await page.locator("#weekly-stats strong").allTextContents(),
-      ["4", "0", "0", "0"],
+      ["4", "4", "0", "0", "0"],
     );
     assert.equal(actions.filter((a) => a === "save").length, 4);
     await page
@@ -184,6 +212,87 @@ const { chromium } = require("playwright"),
       .locator("#directory [role=alert]")
       .filter({ hasText: /response changed/ })
       .waitFor();
+    assert.equal(mail.length, 0);
+    const stats = async (expected) => {
+      await page.click("#refresh");
+      await page.waitForFunction(
+        (e) =>
+          [...document.querySelectorAll("#weekly-stats strong")]
+            .map((el) => el.textContent)
+            .join(",") === e,
+        expected,
+      );
+    };
+    matches.push({
+      meal: "friday",
+      status: "suggested",
+      guest_id: "2",
+      host_id: "1",
+    });
+    await stats("4,3,0,1,0");
+    assert.deepEqual(
+      await page.locator(".meal-counts span").allTextContents(),
+      [
+        "Friday dinner · 3",
+        "Shabbat lunch · 1",
+        "Friday dinner · 2",
+        "Shabbat lunch · 1",
+      ],
+    );
+    matches[0].status = "approved";
+    await stats("4,3,0,0,1");
+    for (const width of [320, 375, 768, 1024, 1240]) {
+      await page.setViewportSize({ width, height: 950 });
+      assert(
+        await page.evaluate(() =>
+          [...document.querySelectorAll(".stat,#weekly-links")].every(
+            (el) =>
+              el.getBoundingClientRect().right <= innerWidth &&
+              el.scrollWidth <= el.clientWidth,
+          ),
+        ),
+      );
+      if (process.env.SCREENSHOTS && [375, 1240].includes(width))
+        await page
+          .locator('[aria-labelledby="weekly-title"]')
+          .screenshot({ path: "seats" + width + ".png" });
+    }
+    matches.pop();
+    await stats("4,4,0,0,0");
+    await page.selectOption("#weekly-person", "2");
+    const send = page.locator("#send-invite");
+    await send.evaluate((b) => {
+      b.click();
+      b.click();
+    });
+    await page
+      .getByText("Sending the weekly invitation", { exact: false })
+      .waitFor();
+    assert(await send.isDisabled());
+    await page
+      .locator("#invite-result")
+      .filter({ hasText: "accepted" })
+      .waitFor();
+    await page
+      .locator("#directory")
+      .getByText(/Weekly invitation · Shabbat 2099-01-03/)
+      .waitFor();
+    assert.deepEqual(mail, [
+      { weekly: { participant: "2", week: "2099-01-03" } },
+    ]);
+    assert(await send.isDisabled());
+    page.once("dialog", (d) => d.accept());
+    await page.click("#issue-link");
+    await page.waitForSelector("#open-reply");
+    mailFailed = true;
+    await send.click();
+    await page
+      .locator("#invite-result")
+      .filter({ hasText: "unconfirmed" })
+      .waitFor();
+    assert.deepEqual(mail[1], {
+      weekly: { participant: "2", week: "2099-01-03", token: "2".repeat(64) },
+    });
     assert.deepEqual(errors, []);
     console.log("Weekly staff, host and guest browser flows passed");
   } finally {
