@@ -1,0 +1,121 @@
+// Run from the repo root with Playwright installed. All requests are intercepted.
+const assert = require("node:assert/strict"),
+  fs = require("node:fs");
+const { chromium } = require("playwright");
+(async () => {
+  const browser = await chromium.launch(
+    process.env.CHROME_BIN ? { executablePath: process.env.CHROME_BIN } : {},
+  );
+  try {
+    for (const role of ["host", "guest"]) {
+      const page = await browser.newPage({
+        viewport: { width: 375, height: 800 },
+      });
+      page.setDefaultTimeout(3500);
+      const errors = [],
+        events = [],
+        sent = [];
+      let person;
+      page.on("pageerror", (e) => errors.push(e.message));
+      await page.addInitScript(() =>
+        sessionStorage.setItem("mje-preview-token", "fake"),
+      );
+      await page.route("**/*", async (route) => {
+        const req = route.request(),
+          url = new URL(req.url()),
+          path = url.pathname.slice(1);
+        if (url.hostname === "pilot.test") {
+          if (/^[a-z.-]+\.(js|html|css)$/.test(path) && fs.existsSync(path))
+            return route.fulfill({ path });
+          return route.abort();
+        }
+        const reply = (json) =>
+          route.fulfill({
+            json,
+            headers: { "access-control-allow-origin": "*" },
+          });
+        if (req.headers().authorization !== "Bearer fake") return route.abort();
+        const record = (kind) =>
+          events.push({
+            id: kind,
+            participant_id: "test",
+            kind,
+            created_at: new Date().toISOString(),
+            status: "ready",
+            attempts: 0,
+          });
+        if (path.endsWith("/mje_staff")) return reply([{ user_id: "fake" }]);
+        if (path.endsWith("/mje_participants")) {
+          if (req.method() === "POST") {
+            person = { ...req.postDataJSON(), id: "test", status: "pending" };
+            record("registration");
+          }
+          if (req.method() === "PATCH") {
+            person.status = req.postDataJSON().status;
+            if (person.status === "approved") record("approval");
+          }
+          return reply([person]);
+        }
+        if (path.endsWith("/mje_pilot_email_events")) return reply(events);
+        if (path === "functions/v1/mje-test-email") {
+          const payload = req.postDataJSON();
+          sent.push(payload);
+          const item = events.find((x) => x.id === payload.event_id);
+          item.status = "accepted";
+          item.attempts++;
+          return reply({ accepted: true });
+        }
+        return reply([]);
+      });
+      await page.goto(
+        "https://pilot.test/" + (role === "host" ? "index" : "guest") + ".html",
+      );
+      for (const [key, value] of Object.entries({
+        first: "Sam",
+        last: "Example",
+        email: role + "@example.test",
+        phone: "2125550100",
+      }))
+        await page.fill("#" + key, value);
+      await page.selectOption("#area", { index: 1 });
+      if (role === "guest")
+        await page.fill("#connection", "Fictional registration");
+      for (const box of await page.locator("input[type=checkbox]").all())
+        await box.check();
+      await page.locator("button[type=submit]").click();
+      const send = page.getByText("Send test acknowledgment", { exact: true });
+      await send.waitFor();
+      assert.equal(person.role, role);
+      assert.equal(sent.length, 0);
+      await send.evaluate((b) => {
+        b.click();
+        b.click();
+      });
+      await page.getByText(/Accepted by the email provider/).waitFor();
+      await page.goto("https://pilot.test/admin.html");
+      await page.getByRole("button", { name: "Approve", exact: true }).click();
+      await page.getByText("Send test welcome", { exact: true }).waitFor();
+      assert.equal(sent.length, 1);
+      await page.getByText("Send test welcome", { exact: true }).click();
+      await page.getByText(/Approval welcome.*Accepted by/).waitFor();
+      await page.reload();
+      await page.getByText(/Approval welcome.*Accepted by/).waitFor();
+      assert.equal(
+        await page
+          .locator("#directory")
+          .getByText(/Accepted by/)
+          .count(),
+        2,
+      );
+      assert.deepEqual(sent, [
+        { event_id: "registration" },
+        { event_id: "approval" },
+      ]);
+      assert.deepEqual(errors, []);
+      await page.close();
+      console.log(role + " browser workflow passed");
+    }
+  } finally {
+    await browser.close();
+  }
+})();
