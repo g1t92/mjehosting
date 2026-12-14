@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; connect-src https://npeumtdkuywfhpbjvkxu.supabase.co; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Your weekly response | Shabbat Connections by MJE</title>
+    <link rel="icon" href="mje-logo.webp" />
+    <link rel="stylesheet" href="brand-header.css" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        background: #fbfaf6;
+        color: #18394a;
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+        margin: 0;
+      }
+      header,
+      main {
+        max-width: 760px;
+        margin: auto;
+        padding: 20px 24px;
+      }
+      main {
+        max-width: 640px;
+        padding-block: 32px;
+      }
+      article {
+        border: 1px solid #dde5de;
+        background: white;
+        padding: clamp(18px, 4vw, 36px);
+        border-radius: 16px;
+        box-shadow: 0 10px 28px #18394a09;
+      }
+      h1 {
+        font:
+          normal clamp(28px, 5vw, 36px)/1.12 Georgia,
+          serif;
+        margin: 8px 0 12px;
+      }
+      p {
+        margin: 0 0 14px;
+        overflow-wrap: anywhere;
+      }
+      #kicker {
+        font-size: 12px;
+        font-weight: 750;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: #176a76;
+      }
+      small,
+      footer,
+      #deadline {
+        color: #4b6571;
+        font-size: 14px;
+      }
+      strong,
+      small {
+        display: block;
+      }
+      #deadline {
+        background: #eef6f3;
+        padding: 10px 14px;
+        border-radius: 8px;
+      }
+      fieldset {
+        border: 0;
+        min-width: 0;
+        padding: 0;
+        margin: 0 0 18px;
+      }
+      legend {
+        font-weight: 650;
+        padding: 0 0 6px;
+      }
+      .meal {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        justify-content: space-between;
+        padding: 14px 0;
+        border-bottom: 1px solid #e0e7e3;
+        cursor: pointer;
+      }
+      input,
+      textarea,
+      button {
+        font: inherit;
+        color: inherit;
+        border: 1px solid #a7bdb9;
+        border-radius: 8px;
+        padding: 10px;
+      }
+      input[type="number"] {
+        width: 76px;
+        text-align: center;
+      }
+      input[type="checkbox"] {
+        width: 22px;
+        height: 22px;
+        accent-color: #176a76;
+        margin: 0;
+      }
+      textarea {
+        display: block;
+        width: 100%;
+        margin-top: 8px;
+        resize: vertical;
+      }
+      button {
+        padding: 12px 18px;
+        width: 100%;
+        margin-top: 14px;
+        background: #176a76;
+        color: white;
+        font-weight: 650;
+        border: 0;
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.55;
+      }
+      button.secondary {
+        background: #e7f2ee;
+        color: #105a62;
+      }
+      footer {
+        padding: 16px;
+        text-align: center;
+      }
+      #notice {
+        margin: 12px 0 0;
+        color: #176a76;
+      }
+      #notice.error {
+        color: #942c2c;
+      }
+      @media (max-width: 480px) {
+        main {
+          padding: 22px 14px;
+        }
+      }
+    </style>
+    <script defer src="mje-live.js"></script>
+    <script defer src="weekly.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="mje-brand">
+        <img
+          src="mje-logo.webp"
+          alt="Manhattan Jewish Experience"
+          width="240"
+          height="131"
+        />
+      </div>
+      <div class="program-brand">
+        <img
+          src="shabbat-connections.svg"
+          alt="Shabbat Connections"
+          width="268"
+          height="64"
+        />
+      </div>
+    </header>
+    <main>
+      <article>
+        <div id="kicker">Shabbat Connections</div>
+        <h1 id="title">Your weekly response</h1>
+        <p id="intro"></p>
+        <p id="deadline" hidden></p>
+        <form id="reply" hidden>
+          <fieldset>
+            <legend id="prompt"></legend>
+            <label class="meal"
+              ><span
+                ><strong>Friday night dinner</strong
+                ><small id="friDate"></small></span
+              ><input id="fri" aria-label="Friday night dinner"
+            /></label>
+            <label class="meal"
+              ><span
+                ><strong>Shabbat lunch</strong
+                ><small id="satDate"></small></span
+              ><input id="sat" aria-label="Shabbat lunch"
+            /></label>
+            <label class="meal"
+              ><strong>Not available this week</strong
+              ><input type="checkbox" id="decline"
+            /></label>
+          </fieldset>
+          <label id="notesLabel"
+            >Dietary needs or preferences (optional)<textarea
+              id="notes"
+              rows="2"
+              maxlength="1000"
+            ></textarea>
+          </label>
+          <button id="submit" type="submit">Save response</button>
+        </form>
+        <p id="notice" role="status" aria-live="polite">
+          Checking your invitation…
+        </p>
+        <button type="button" id="edit" class="secondary" hidden>
+          Change response
+        </button>
+      </article>
+      <footer>
+        Private pilot · Use fictional details only. Keep this link private.
+      </footer>
+    </main>
+  </body>
+</html>
