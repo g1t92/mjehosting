@@ -105,6 +105,10 @@ const assert = require("node:assert/strict"),
     }
     for (const width of [320, 375, 1200]) {
       await page.setViewportSize({ width, height: 850 });
+      if (process.env.SCREENSHOTS)
+        await page
+          .locator("#workspace")
+          .screenshot({ path: "../layout" + width + ".png" });
       assert.ok(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth,
@@ -112,9 +116,26 @@ const assert = require("node:assert/strict"),
         String(width),
       );
     }
-    await page.locator("summary.private-list, .private-list summary").click();
+    for (const role of ["host", "guest"]) {
+      const panel = page.locator(".role-report." + role);
+      assert.equal(
+        await panel.locator("h3").innerText(),
+        role === "guest" ? "Guests" : "Hosts",
+      );
+      assert.deepEqual(
+        await panel.locator("dd").allTextContents(),
+        role === "guest" ? ["6", "2", "4"] : ["10", "2", "8"],
+      );
+      assert.equal(
+        await page
+          .locator(".test-registration ." + role + "-action")
+          .getAttribute("href"),
+        role === "host" ? "index.html" : "guest.html",
+      );
+      await panel.locator("summary").click();
+    }
     await page.emulateMedia({ media: "print" });
-    assert.ok(await page.isHidden(".private-list"));
+    assert.ok((await page.locator(".private-list:visible").count()) === 0);
     assert.ok(await page.isVisible(".report-table table"));
     assert.ok((await page.pdf({ preferCSSPageSize: true })).length > 5000);
     await page.emulateMedia({ media: "screen" });

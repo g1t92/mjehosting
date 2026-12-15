@@ -31,10 +31,10 @@
 }
 #analytics .report-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(225px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(390px, 100%), 1fr));
   gap: 12px;
 }
-#analytics .report-grid > div,
+#analytics .report-grid > *,
 #analytics .report-card {
   background: white;
   border: 1px solid var(--line);
@@ -163,10 +163,107 @@
   }
   #analytics tr,
   #analytics .bar-row,
-  #analytics .report-grid {
+  #analytics .report-grid > * {
     break-inside: avoid;
   }
   #analytics {
     print-color-adjust: exact;
+  }
+}
+
+#analytics .report-grid {
+  margin-bottom: 14px;
+}
+#analytics .role-report {
+  --accent: #105e61;
+  --tint: #e4f4ef;
+  border-top: 5px solid var(--accent);
+}
+#analytics .role-report.host {
+  --accent: #80510e;
+  --tint: #fbefd9;
+}
+#analytics .role-report :is(h3, strong, h4, summary) {
+  color: var(--accent);
+}
+#analytics .role-report h3 {
+  font-size: 22px;
+  margin-bottom: 4px;
+}
+#analytics .role-metric {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-weight: 600;
+}
+#analytics .role-report dl {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  background: var(--tint);
+  border-radius: 10px;
+  padding: 12px 4px;
+  text-align: center;
+  color: var(--accent);
+}
+#analytics .role-report dt {
+  font-size: 13px;
+}
+#analytics .role-report dd {
+  font-size: 22px;
+  font-weight: 700;
+  margin: 0;
+}
+#analytics .role-report thead th {
+  background: var(--tint);
+}
+#analytics .role-report :is(td, th) {
+  padding: 9px 5px;
+}
+#analytics .role-report h4 {
+  margin: 18px 0 6px;
+}
+#analytics .role-count {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 0;
+  gap: 8px;
+}
+#analytics .role-report details p {
+  margin: 8px 0 0;
+  overflow-wrap: anywhere;
+}
+#analytics .program-heading {
+  margin-top: 24px;
+  font-size: 20px;
+}
+#analytics .overview > div {
+  border-top: 1px solid var(--line);
+}
+@media screen and (max-width: 480px) {
+  #analytics .role-report {
+    padding: 12px;
+  }
+  #analytics .role-report :is(td, th, dt) {
+    font-size: 12px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  #analytics .role-report :is(td, th) {
+    padding: 8px 2px;
+  }
+  #analytics .role-report table {
+    table-layout: fixed;
+  }
+  #analytics .role-report th:first-child {
+    width: 30%;
+  }
+}
+@media print {
+  #analytics .report-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  #analytics .role-count {
+    padding: 1px 0;
   }
 }

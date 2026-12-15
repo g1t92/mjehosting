@@ -374,17 +374,104 @@ const analyticsView = (() => {
       );
     const cards = el("div", undefined, out);
     cards.className = "report-grid";
+    for (const p of participation) {
+      const guest = p.role === "guest";
+      const panel = el("section", undefined, cards);
+      panel.className = "role-report " + p.role;
+      const heading = el("h3", guest ? "Guests" : "Hosts", panel);
+      heading.id = "report-" + p.role;
+      panel.setAttribute("aria-labelledby", heading.id);
+      const metric = el("div", undefined, panel);
+      metric.className = "role-metric";
+      el("strong", percent(guest ? t.fulfillment : t.utilization), metric);
+      el("span", guest ? "Request fulfillment" : "Seat utilization", metric);
+      const counts = el("dl", undefined, panel);
+      const fields = guest
+        ? [
+            ["Requested", t.requests],
+            ["Fulfilled", t.approved],
+            ["Unfulfilled", t.unfilled],
+          ]
+        : [
+            ["Offered", t.seats],
+            ["Filled", t.approved],
+            ["Unused", t.unused],
+          ];
+      for (const [label, count] of fields) {
+        const item = el("div", undefined, counts);
+        el("dt", label, item);
+        el("dd", count, item);
+      }
+      table(
+        panel,
+        [
+          "Meal",
+          guest ? "Requests" : "Seats",
+          guest ? "Fulfilled" : "Filled",
+          "Rate",
+        ],
+        details.map((row, i) => [
+          titles[i],
+          guest ? row.requests : row.seats,
+          row.approved,
+          percent(guest ? row.fulfillment : row.utilization),
+        ]),
+      );
+      el("h4", guest ? "Guest participation" : "Host participation", panel);
+      for (const [title, n] of [
+        ["New registrations", p.registrations],
+        [guest ? "Unique guests matched" : "Unique hosts matched", p.unique],
+        ["First time", p.first],
+        ["Returning", p.returning],
+        ["Two or more matches", p.repeat],
+        [guest ? "Matches per guest" : "Matches per host", p.average ?? "—"],
+      ]) {
+        const line = el("div", undefined, panel);
+        line.className = "role-count";
+        el("span", title, line);
+        el("b", n, line);
+      }
+      const list = guest ? report.unmatched : report.inactive;
+      const follow = el("details", undefined, panel);
+      follow.className = "private-list";
+      el(
+        "summary",
+        (guest ? "Repeatedly unmatched guests" : "Inactive hosts") +
+          " (" +
+          list.length +
+          ")",
+        follow,
+      );
+      el(
+        "p",
+        guest
+          ? "Guests with unreserved requests in at least two weeks."
+          : "Previously active hosts with no seats offered this period.",
+        follow,
+      );
+      if (list.length)
+        el(
+          "p",
+          list
+            .map((person) => person.first_name + " " + person.last_name)
+            .join(", "),
+          follow,
+        );
+    }
+    el(
+      "p",
+      "Only approved matches count as fulfilled or filled. Pending reservations remain in both gaps. Attendance is not tracked.",
+      out,
+    );
+    el(
+      "small",
+      "First-time participants had no earlier approved matches. Returning participants matched before the period. Averages use matched accounts.",
+      out,
+    );
+    el("h3", "Program overview", out).className = "program-heading";
+    const overview = el("div", undefined, out);
+    overview.className = "report-grid overview";
     for (const [label, value, note] of [
-      [
-        "Guest fulfillment",
-        percent(t.fulfillment),
-        t.approved + " of " + t.requests + " requests fulfilled",
-      ],
-      [
-        "Seat utilization",
-        percent(t.utilization),
-        t.approved + " of " + t.seats + " offered seats filled",
-      ],
       [
         "Approved matches",
         t.approved,
@@ -398,99 +485,12 @@ const analyticsView = (() => {
           : "No recorded sent invitations",
       ],
     ]) {
-      const card = el("div", undefined, cards);
+      const card = el("div", undefined, overview);
       el("span", label, card);
       el("strong", value, card);
       el("small", note, card);
     }
-    el(
-      "p",
-      t.unfilled +
-        " unfulfilled requests · " +
-        t.unused +
-        " unused seats. Only approved matches count as fulfilled. Pending reservations are included in both gaps. Attendance is not tracked.",
-      out,
-    );
     if (weekly.length) chart(block("Weekly trends"), weekly);
-    const metrics = (label, r) => [
-      label,
-      r.requests,
-      r.approved,
-      percent(r.fulfillment),
-      r.seats,
-      r.approved,
-      percent(r.utilization),
-      r.pending,
-    ];
-    table(
-      block("Meals"),
-      [
-        "Meal",
-        "Requests",
-        "Fulfilled",
-        "Fulfillment",
-        "Offered",
-        "Filled",
-        "Utilization",
-        "Pending",
-      ],
-      details.map((r, i) => metrics(titles[i], r)),
-    );
-    const people = block("Participation");
-    table(
-      people,
-      [
-        "Role",
-        "New registrations",
-        "Unique matched",
-        "First time",
-        "Returning",
-        "2+ matches",
-        "Matches per person",
-      ],
-      participation.map((p) => [
-        p.role === "guest" ? "Guests" : "Hosts",
-        p.registrations,
-        p.unique,
-        p.first,
-        p.returning,
-        p.repeat,
-        p.average,
-      ]),
-    );
-    el(
-      "small",
-      "First time means no earlier approved match on record. Returning participants matched before the period. Averages use matched individuals. Each host account counts separately.",
-      people,
-    );
-    const follow = el("details", undefined, people);
-    follow.className = "private-list";
-    el(
-      "summary",
-      "Staff follow-up · " +
-        report.unmatched.length +
-        " guests and " +
-        report.inactive.length +
-        " hosts",
-      follow,
-    );
-    for (const [title, list] of [
-      [
-        "Guests with unreserved requests in at least two weeks",
-        report.unmatched,
-      ],
-      [
-        "Previously active hosts with no seats offered this period",
-        report.inactive,
-      ],
-    ]) {
-      el("h4", title, follow);
-      el(
-        "p",
-        list.map((p) => p.first_name + " " + p.last_name).join(", ") || "None",
-        follow,
-      );
-    }
     const geo = block("Neighborhoods");
     el(
       "small",
