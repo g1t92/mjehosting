@@ -196,7 +196,29 @@ function render(){
       row.className='panel';
       const meal=x.meal==='friday'?'Friday dinner':'Shabbat lunch';
       el('strong',name(p)+' → '+name(h)+' · '+meal,row);
-      if(x.status==='approved'&&p?.share_consent&&p.status==='approved'&&h?.status==='approved')el('p','Host handoff: '+name(p)+' · '+p.phone,row);
+      if(x.status==='approved'&&p?.share_consent&&p.status==='approved'&&h?.status==='approved'){
+        const handoff=el('div',undefined,row);
+        handoff.style.cssText='margin:12px 0;padding:12px;border:1px solid #d9e4e1;border-radius:8px';
+        el('strong','Host contact',handoff);
+        el('p',name(h)+' · '+(h.phone||'No phone')+' · '+(h.email||'No email'),handoff);
+        el('strong','Matched guest',handoff);
+        el('p',name(p)+' · '+(p.phone||'No phone')+' · '+(p.email||'No email')+' · '+meal,handoff);
+        const subject='MJE Shabbat Connections — '+meal+' — '+date;
+        const draft='Hi '+h.first_name+',\n\nThank you for hosting this Shabbat! We matched you with '+name(p)+' for '+meal+' (weekend of '+date+'). Please reach out to your guest directly at '+p.phone+' to coordinate the meal.\n\nThank you!\nThe MJE Team';
+        const actions=el('div',undefined,handoff);
+        actions.style.cssText='display:flex;flex-wrap:wrap;gap:12px;align-items:center';
+        if(h.email&&h.email_consent&&/^[^\s@,:;?]+@[^\s@,:;?]+\.[^\s@,:;?]+$/.test(h.email)){
+          const a=el('a','Draft host email',actions);
+          a.href='mailto:'+encodeURIComponent(h.email)+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(draft);
+        }
+        const phone=(h.phone||'').replace(/[^\d+]/g,'');
+        if(h.sms_consent&&/^\+?\d{7,15}$/.test(phone)){
+          const a=el('a','Text host',actions);
+          a.href='sms:'+phone+'?body='+encodeURIComponent(draft);
+        }
+        button(actions,'Copy handoff message',async()=>{await navigator.clipboard.writeText(draft);status('Handoff message copied. Review before sending.')});
+        el('p','Staff-initiated only. Review before sending; email and text links open your own messaging app. Respect contact preferences.',handoff).className='muted';
+      }
       if(x.status==='suggested')button(row,'Approve',async()=>{await db('mje_matches','?id=eq.'+q(x.id),'PATCH',{status:'approved'});await load()});
       button(row,'Cancel',async()=>{await db('mje_matches','?id=eq.'+q(x.id),'PATCH',{status:'cancelled'});await load()});
     }
