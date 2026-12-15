@@ -497,29 +497,37 @@ const analyticsView = (() => {
       "Demand follows the guest’s current neighborhood. Seats follow the host’s. Matches can cross neighborhoods.",
       geo,
     );
-    if (areas.length)
-      table(
-        geo,
-        [
-          "Neighborhood",
-          "Requests",
-          "Fulfilled",
-          "Unfulfilled",
-          "Offered",
-          "Filled",
-          "Unused",
-        ],
-        areas.map((a) => [
-          a.name,
-          a.requests,
-          a.served,
-          a.requests - a.served,
-          a.seats,
-          a.filled,
-          a.seats - a.filled,
-        ]),
-      );
-    else el("p", "No requests or offers recorded.", geo);
+    if (areas.length) {
+      const grid = el("div", undefined, geo);
+      grid.className = "report-grid neighborhoods";
+      for (const role of ["guest", "host"]) {
+        const guest = role === "guest";
+        const panel = el("section", undefined, grid);
+        panel.className = "role-report " + role;
+        const heading = el(
+          "h4",
+          guest ? "Guest requests" : "Host seats",
+          panel,
+        );
+        heading.id = "neighborhood-" + role;
+        panel.setAttribute("aria-labelledby", heading.id);
+        const labels = guest
+          ? ["Requests", "Fulfilled", "Unfulfilled"]
+          : ["Offered", "Filled", "Unused"];
+        for (const area of areas) {
+          const row = el("div", undefined, panel);
+          el("h5", area.name, row);
+          const counts = el("dl", undefined, row);
+          const total = guest ? area.requests : area.seats;
+          const filled = guest ? area.served : area.filled;
+          [total, filled, total - filled].forEach((value, i) => {
+            const item = el("div", undefined, counts);
+            el("dt", labels[i], item);
+            el("dd", value, item);
+          });
+        }
+      }
+    } else el("p", "No requests or offers recorded.", geo);
     const breakdown = block("Weekly report");
     table(breakdown, columns, weeklyRows(report));
     el(

@@ -103,8 +103,25 @@ const assert = require("node:assert/strict"),
         ["4", "12"].includes(preset) ? "1" : "2",
       );
     }
+    for (const [role, values] of [
+      ["guest", ["West", "6", "2", "4", "East", "0", "0", "0"]],
+      ["host", ["West", "0", "0", "0", "East", "10", "2", "8"]],
+    ]) {
+      assert.deepEqual(
+        await page
+          .locator(".neighborhoods ." + role + " :is(h5,dd)")
+          .allTextContents(),
+        values,
+      );
+    }
     for (const width of [320, 375, 1200]) {
       await page.setViewportSize({ width, height: 850 });
+      const panels = await page
+        .locator(".neighborhoods section")
+        .evaluateAll((nodes) =>
+          nodes.map((n) => n.getBoundingClientRect().top),
+        );
+      assert.equal(panels[0] === panels[1], width === 1200);
       if (process.env.SCREENSHOTS)
         await page
           .locator("#workspace")
@@ -117,7 +134,7 @@ const assert = require("node:assert/strict"),
       );
     }
     for (const role of ["host", "guest"]) {
-      const panel = page.locator(".role-report." + role);
+      const panel = page.locator(".role-report." + role).first();
       assert.equal(
         await panel.locator("h3").innerText(),
         role === "guest" ? "Guests" : "Hosts",

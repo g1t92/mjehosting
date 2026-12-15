@@ -267,3 +267,33 @@
     padding: 1px 0;
   }
 }
+#analytics .neighborhoods {
+  margin: 16px 0 0;
+}
+#analytics .neighborhoods h4 {
+  margin: 0;
+  font-size: 18px;
+}
+#analytics .neighborhoods h5 {
+  margin: 14px 0 6px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+#analytics .neighborhoods dl {
+  margin: 0;
+  padding: 8px 0;
+}
+#analytics .neighborhoods dd {
+  font-size: 18px;
+}
+#analytics .neighborhoods .role-report > div {
+  break-inside: avoid;
+}
+@media screen and (max-width: 480px) {
+  #analytics .neighborhoods {
+    margin-inline: -10px;
+  }
+  #analytics .neighborhoods dt {
+    font-size: 11px;
+  }
+}
