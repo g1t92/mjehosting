@@ -147,7 +147,7 @@ function render(){
     seatMetric('offered-seats','Offered seats',(p,meal)=>response(p.id)[field(meal)]),
     seatMetric('available-seats','Available seats',remaining),
     ['guest-requests','Guest requests',approvedGuests.reduce((n,p)=>n+response(p.id).friday_seats+response(p.id).lunch_seats,0)],
-    ['suggested-matches','Suggested matches',matches.filter(x=>x.status==='suggested').length],
+    ['suggested-matches','Pending approval',matches.filter(x=>x.status==='suggested').length],
     ['approved-matches','Approved matches',matches.filter(x=>x.status==='approved').length]
   ];
   renderStats('weekly-stats',weeklyStats);
@@ -184,10 +184,11 @@ function render(){
     }
   }
   filterDirectory();
+  renderMatchingBoard(approvedHosts,approvedGuests,date);
   const out=$('matches');
   out.replaceChildren();
   for(const state of ['suggested','approved']) {
-    const label=state==='suggested'?'Suggested matches':'Approved matches';
+    const label=state==='suggested'?'Pending approval':'Approved matches';
     const group=directoryGroup(out,state+'-matches',label+' · '+date,true);
     const rows=matches.filter(x=>x.status===state);
     if(!rows.length) el('p','No '+label.toLowerCase()+' for this Shabbat.',group);
@@ -220,12 +221,142 @@ function render(){
         button(actions,'Copy handoff message',async()=>{await navigator.clipboard.writeText(draft);status('Handoff message copied. Review before sending.')});
         el('p','Staff-initiated only. Review before sending; only Draft and Text links open your own messaging app. Respect contact preferences.',handoff).className='muted';
       }
-      if(x.status==='suggested')button(row,'Approve',async()=>{await db('mje_matches','?id=eq.'+q(x.id),'PATCH',{status:'approved'});await load()});
+      if(x.status==='suggested'){
+        el('p','Pilot administrator approval sends eligible host and guest emails to the test inbox only.',row).className='muted';
+        button(row,'Approve',async()=>{
+          if(week!==selectedWeek())throw Error('Load the selected week before approving.');
+          let result;
+          try {
+            result=await request('/functions/v1/mje-host-email','POST',{match:x.id,action:'approve'},true,'');
+          } catch {
+            await load();
+            status('Could not confirm approval. Check the refreshed match and test email history.');
+            return;
+          }
+          await load();
+          status('Match approved. Test emails — host: '+result.host+', guest: '+result.guest+'.');
+        });
+      }
       button(row,'Cancel',async()=>{await db('mje_matches','?id=eq.'+q(x.id),'PATCH',{status:'cancelled'});await load()});
     }
   }
 }
-$('generate').onclick=()=>run(async()=>{await load();let count=0;for(const p of participants.filter(p=>p.role==='guest'&&p.status==='approved'&&p.share_consent)){for(const m of ['friday','lunch']){if(response(p.id)[field(m)]!==1||matches.some(x=>x.guest_id===p.id&&x.meal===m))continue;const h=participants.filter(h=>h.role==='host'&&remaining(h,m)>0).sort((a,b)=>Number(b.neighborhood===p.neighborhood)-Number(a.neighborhood===p.neighborhood)||remaining(b,m)-remaining(a,m))[0];if(!h)continue;const payload={shabbat:week,guest_id:p.id,host_id:h.id,meal:m,status:'suggested'};await db('mje_matches','','POST',payload);matches.push(payload);count++}}await load();status(count+' suggestions created. Review before sharing.')},$('generate'));
+let matchingMeal = 'friday';
+function renderMatchingBoard(hosts, guests, date) {
+  const board = $('matching-board');
+  board.replaceChildren();
+  el('h3', 'Make a match · ' + date, board);
+  el(
+    'p',
+    'Choose a meal, then select one guest and one host. Saving reserves a seat. Approve the pair below to start email delivery.',
+    board,
+  );
+  const meals = el('div', undefined, board);
+  const columns = el('div', undefined, board);
+  columns.className = 'pair-columns';
+  const summary = el('p', undefined, board);
+  summary.setAttribute('role', 'status');
+  let host, guest;
+  const save = button(board, 'Save for approval', async () => {
+    if (!week || week !== selectedWeek())
+      throw Error('Load the selected week before matching.');
+    const payload = {
+      shabbat: week,
+      guest_id: guest.id,
+      host_id: host.id,
+      meal: matchingMeal,
+      status: 'suggested',
+    };
+    const pair = name(guest) + ' → ' + name(host);
+    board.inert = true;
+    try {
+      await db('mje_matches', '', 'POST', payload);
+      await load();
+      $('matching-board').querySelector('[role=status]').textContent =
+        pair + ' saved for approval.';
+    } catch {
+      await load();
+      $('matching-board').querySelector('[role=status]').textContent =
+        'Could not confirm this pair. Check the refreshed matches and remaining seats.';
+    } finally {
+      board.inert = false;
+    }
+  });
+  function refresh() {
+    host = guest = null;
+    columns.replaceChildren();
+    const meal = matchingMeal;
+    const available = hosts.filter((p) => remaining(p, meal) > 0);
+    const waiting = guests.filter(
+      (p) =>
+        response(p.id)[field(meal)] === 1 &&
+        !matches.some((x) => x.guest_id === p.id && x.meal === meal),
+    );
+    function update() {
+      save.disabled = !(guest && host);
+      summary.textContent =
+        guest && host
+          ? name(guest) + ' → ' + name(host)
+          : guest
+            ? 'Choose a host for ' + name(guest)
+            : host
+              ? 'Choose a guest for ' + name(host)
+              : '';
+    }
+    for (const [role, title, people] of [
+      ['guest', 'Unmatched guests', waiting],
+      ['host', 'Available hosts', available],
+    ]) {
+      const list = el('fieldset', undefined, columns);
+      el('legend', title + ' (' + people.length + ')', list);
+      if (!people.length)
+        el(
+          'p',
+          role === 'guest' ? 'No unmatched requests.' : 'No seats available.',
+          list,
+        );
+      for (const p of people) {
+        const card = el('label', undefined, list);
+        const choice = el('input', undefined, card);
+        choice.type = 'radio';
+        choice.name = 'pair-' + role;
+        choice.disabled = role === 'guest' && !p.share_consent;
+        choice.onchange = () => {
+          if (role === 'host') host = p;
+          else guest = p;
+          update();
+        };
+        const details = el('div', undefined, card);
+        el('strong', name(p), details);
+        el(
+          'div',
+          p.neighborhood || 'Neighborhood unspecified',
+          details,
+        ).className = 'muted';
+        if (role === 'host')
+          el('div', 'Open seats: ' + remaining(p, meal), details);
+        if (response(p.id).notes) el('div', response(p.id).notes, details);
+        if (choice.disabled) el('div', 'Sharing consent missing', details);
+      }
+    }
+    update();
+  }
+  for (const [key, label] of [
+    ['friday', 'Friday dinner'],
+    ['lunch', 'Shabbat lunch'],
+  ]) {
+    const tab = el('button', label, meals);
+    tab.setAttribute('aria-pressed', String(key === matchingMeal));
+    tab.onclick = () => {
+      if (key === matchingMeal) return;
+      matchingMeal = key;
+      for (const item of meals.children)
+        item.setAttribute('aria-pressed', String(item === tab));
+      refresh();
+    };
+  }
+  refresh();
+}
 run(openWorkspace);
 
 function hostEmailButton(actions, match) {

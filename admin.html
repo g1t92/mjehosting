@@ -22,6 +22,14 @@
 .directory-filters a[aria-current] { background:#e6f3f1; text-decoration:none; font-weight:650; }
 .directory-filters small { margin-left:auto; }
 #directory [hidden] { display:none; }
+#matching-board button[aria-pressed]{margin:0 6px 6px 0}
+#matching-board button[aria-pressed=false]{background:#edf3f1;color:var(--ink)}
+.pair-columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));gap:16px;margin-top:14px}
+.pair-columns fieldset{border:0;margin:0;padding:0;min-width:0}
+.pair-columns legend{font-weight:700;margin-bottom:8px}
+.pair-columns label{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--line);border-radius:10px;cursor:pointer;margin:0 0 8px;overflow-wrap:anywhere}
+.pair-columns input{width:18px;height:18px;flex:none;accent-color:var(--green)}
+.pair-columns label:has(:checked){background:#edf7f6;border-color:var(--green)}
 #matches > .directory-group { padding:14px; background:#edf3f1; border-radius:12px; }
 #matches .panel:last-child { margin-bottom:0; }
 #matches .panel strong { display:block; overflow-wrap:anywhere; margin-bottom:8px; }
@@ -162,7 +170,7 @@
 <div class="week-heading"><h2 id="weekly-title">Weekly dashboard</h2>
 <div class="row"><label>Shabbat starts (Friday) <input type="date" id="week" min="1900-01-05" step="7" required></label><button id="refresh">Load week</button></div></div>
 <div id="weekly-stats" class="stats"></div>
-<small>Offered seats are all the seats hosts volunteered. Suggested and approved matches each reserve a seat. Cancelling a match makes that seat available again.</small>
+<small>Offered seats are all the seats hosts volunteered. Pending and approved matches each reserve a seat. Cancelling a match makes that seat available again.</small>
 <section class="panel" id="weekly-links">
 <h3>Weekly response links</h3>
 <p id="weekly-counts"></p>
@@ -190,4 +198,4 @@
 </div>
 <small>Only the pilot administrator can send a test invitation to the designated test inbox. Creating a link alone sends nothing. Anyone with the link and pilot access can edit this response until the deadline.</small>
 </section>
-</section><div id="directory"></div><h2>Matching</h2><button id="generate">Generate suggested matches</button><div id="matches"></div></div></section></main><script src="mje-live.js"></script><script src="mje-pilot-history.js"></script><script src="mje-sunday-sms.js"></script><script src="mje-weekly-admin.js"></script><script src="mje-user-editor.js"></script><script src="mje-guest-directory.js"></script><script src="mje-response-editor.js"></script><script src="mje-admin-live.js"></script><script src="mje-communications.js"></script></body></html>
+</section><div id="directory"></div><h2>Matching</h2><section id="matching-board" class="panel" aria-label="Make a match"></section><div id="matches"></div></div></section></main><script src="mje-live.js"></script><script src="mje-pilot-history.js"></script><script src="mje-sunday-sms.js"></script><script src="mje-weekly-admin.js"></script><script src="mje-user-editor.js"></script><script src="mje-guest-directory.js"></script><script src="mje-response-editor.js"></script><script src="mje-admin-live.js"></script><script src="mje-communications.js"></script></body></html>

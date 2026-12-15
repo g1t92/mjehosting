@@ -51,6 +51,10 @@ const { chromium } = require("playwright"),
       if (path === "functions/v1/mje-host-email") {
         const { match, action, ticket } = req.postDataJSON();
         assert.equal(match, "test-match");
+        if (action === "approve") {
+          matches[0].status = "approved";
+          return reply({ host: "accepted", guest: "skipped" });
+        }
         if (action === "preview")
           return reply({
             to: "pilot@example.test",
@@ -136,7 +140,11 @@ const { chromium } = require("playwright"),
           notes: previous?.notes,
         });
       }
-      if (path.endsWith("mje_matches")) return reply(matches);
+      if (path.endsWith("mje_matches")) {
+        if (req.method() === "POST")
+          matches.push({ id: "test-match", ...req.postDataJSON() });
+        return reply(matches);
+      }
       if (path.endsWith("mje_weekly_test_events")) return reply(history);
       if (path === "functions/v1/mje-test-email") {
         assert.equal(req.headers().authorization, "Bearer fake");
@@ -288,13 +296,29 @@ const { chromium } = require("playwright"),
         expected,
       );
     };
-    matches.push({
+    answers.get("2").friday_seats = 1;
+    await stats("4,4,1,0,0");
+    const board = page.locator("#matching-board");
+    const savePair = board.getByText("Save for approval");
+    assert.ok(await savePair.isDisabled());
+    await board.getByText("Shabbat lunch").click();
+    await board.getByText("No unmatched requests.").waitFor();
+    await board.getByText("Friday dinner").click();
+    await board.locator("[name=pair-guest]").check();
+    await board.locator("[name=pair-host]").check();
+    await savePair.click();
+    await board.getByText(/saved for approval/).waitFor();
+    assert.equal(await board.locator("[name=pair-guest]").count(), 0);
+    assert.equal(sent, 0);
+    assert.deepEqual(matches[0], {
       id: "test-match",
       meal: "friday",
       status: "suggested",
       guest_id: "2",
       host_id: "1",
+      shabbat: "2099-01-03",
     });
+    answers.get("2").friday_seats = 0;
     await stats("4,3,0,1,0");
     assert.deepEqual(
       await page.locator(".meal-counts span").allTextContents(),
@@ -305,7 +329,13 @@ const { chromium } = require("playwright"),
         "Shabbat lunch · 1",
       ],
     );
-    matches[0].status = "approved";
+    await page
+      .locator("#suggested-matches")
+      .getByRole("button", { name: "Approve", exact: true })
+      .click();
+    await page
+      .getByText(/Match approved.*host: accepted, guest: skipped/)
+      .waitFor();
     await stats("4,3,0,0,1");
     for (const width of [320, 375, 768, 1024, 1240]) {
       await page.setViewportSize({ width, height: 950 });

@@ -47,23 +47,39 @@ global.fetch = async (url, opts) => {
         ])
       ).rows[0].p,
     );
+  if (url.includes("mje_matches?")) {
+    assert.equal(opts.headers.Authorization, "Bearer test");
+    assert.ok(url.includes("status=eq.suggested"));
+    return Response.json(
+      (
+        await db.query(
+          "update mje_matches set status='approved' where id=$1 and status='suggested' returning id",
+          [match],
+        )
+      ).rows,
+    );
+  }
   if (opts.method === "PATCH")
     return Response.json(
       (
         await db.query(
-          "update mje_host_email_tests set status=$1,finished_at=$2,provider_id=$3 where attempt=$4 and status='sending' returning status",
+          "update mje_match_email_tests set status=$1,finished_at=$2,provider_id=$3 where audience=$5 and attempt=$4 and status='sending' returning status",
           [
             data.status,
             data.finished_at,
             data.provider_id,
             new URL(url).searchParams.get("attempt").slice(3),
+            new URL(url).searchParams.get("audience").slice(3),
           ],
         )
       ).rows,
     );
   assert.equal(url, "https://api.resend.com/emails");
   sends.push(data);
-  return Response.json({ id: "fake" }, { status: code });
+  return Response.json(
+    { id: "fake" },
+    { status: data.subject.includes("Your MJE") ? 422 : code },
+  );
 };
 const call = (action = "preview", ticket, extra = {}) =>
   handle(
@@ -124,6 +140,35 @@ assert.equal(
   "unknown",
 );
 assert.equal((await preview()).action, null);
+assert.equal(sends.length, 3);
+await db.exec(
+  "delete from mje_match_email_tests; update mje_matches set status='suggested'; update mje_participants set email_consent=true,email='guest@example.test' where role='guest'",
+);
+sends.length = 0;
+code = 200;
+staff = false;
+assert.equal((await call("approve")).status, 403);
+staff = true;
+const approval = await call("approve");
+assert.deepEqual(await approval.json(), { host: "accepted", guest: "failed" });
+assert.equal((await call("approve")).status, 409);
+assert.equal(sends.length, 2);
+for (const message of sends) assert.deepEqual(message.to, [email]);
+const guestMessage = sends.find((m) => m.subject.includes("Your MJE"));
+assert.match(guestMessage.text, /Ruth.*Shabbat lunch on 2099-01-03/s);
+assert.doesNotMatch(guestMessage.text, /Alex|5551234567|@/);
+assert.match(
+  sends.find((m) => m !== guestMessage).text,
+  /Ruth Example.*5551234567/,
+);
+assert.equal((await preview()).action, "resend");
+await db.exec(
+  "delete from mje_match_email_tests; update mje_matches set status='suggested'; update mje_participants set email_consent=false where role='guest'",
+);
+assert.deepEqual(await (await call("approve")).json(), {
+  host: "accepted",
+  guest: "skipped",
+});
 assert.equal(sends.length, 3);
 await db.close();
 console.log("Host email integration passed");
