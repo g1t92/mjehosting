@@ -39,7 +39,7 @@ const fs = require("node:fs");
       [1, 1],
       [1, 0],
       [0, 0],
-      [1, 0],
+      [1, 1],
       [0, 1],
       [0, 0],
     ].map(([friday_seats, lunch_seats], i) => ({
@@ -122,7 +122,8 @@ const fs = require("node:fs");
       "2",
       "3",
       "1",
-      "2",
+      "3",
+      "1",
       "1",
       "1",
     ]);
@@ -152,6 +153,7 @@ const fs = require("node:fs");
         ["offered-seats", "host-responses", 2],
         ["available-seats", "host-responses", 1],
         ["guest-requests", "guest-responses", 2],
+        ["remaining-requests", "guest-responses", 1],
         ["suggested-matches", "suggested-matches", 1],
         ["approved-matches", "approved-matches", 1],
       ]) {
@@ -238,7 +240,7 @@ const fs = require("node:fs");
     assert.equal(await card.locator("input").count(), 0);
     assert.deepEqual(
       await page.locator("#weekly-stats strong").allTextContents(),
-      ["5", "3", "2", "1", "1"],
+      ["5", "3", "3", "1", "1", "1"],
     );
     await page.fill("#week", "2099-01-09");
     await page.click("#refresh");

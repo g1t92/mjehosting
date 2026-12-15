@@ -24,6 +24,10 @@ async function load(){if(!await staff())throw Error('Sign in again.');const sele
 const person=id=>participants.find(p=>p.id===id), response=id=>responses.find(r=>r.participant_id===id)||{friday_seats:0,lunch_seats:0};
 const field=m=>m==='friday'?'friday_seats':'lunch_seats';
 const used=(id,m)=>matches.filter(x=>x.host_id===id&&x.meal===m).length;
+function needsSeat(p,meal){
+  return response(p.id)[field(meal)]===1 &&
+    !matches.some(x=>x.guest_id===p.id && x.meal===meal);
+}
 function remaining(p,m){return p.status==='approved'?response(p.id)[field(m)]-used(p.id,m):0}
 function name(p){return p?p.first_name+' '+p.last_name:'Unknown participant'}
 function renderStats(id, entries) {
@@ -79,7 +83,7 @@ function filterDirectory() {
     }
     const empty=group.querySelector('.empty');
     empty.hidden=shown>0;
-    empty.textContent=current.id.endsWith('-waiting')?'No responses outstanding.':'No '+current.textContent.toLowerCase()+' for this Shabbat.';
+    empty.textContent=current.id==='guest-requests'?'No guest requests for this Shabbat.':current.id.endsWith('-waiting')?'No responses outstanding.':'No '+current.textContent.toLowerCase()+' for this Shabbat.';
   }
 }
 function navigateDirectory() {
@@ -139,14 +143,15 @@ function render(){
 
   const date = new Date(shiftDate(week,-1)+'T00:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
   $('weekly-title').textContent='Weekly dashboard · '+date;
-  const seatMetric=(target,label,count)=>{
-    const meals=['friday','lunch'].map(meal=>approvedHosts.reduce((sum,p)=>sum+count(p,meal),0));
+  const mealMetric=(target,label,people,count)=>{
+    const meals=['friday','lunch'].map(meal=>people.reduce((sum,p)=>sum+count(p,meal),0));
     return [target,label,meals[0]+meals[1],meals];
   };
   const weeklyStats=[
-    seatMetric('offered-seats','Offered seats',(p,meal)=>response(p.id)[field(meal)]),
-    seatMetric('available-seats','Available seats',remaining),
-    ['guest-requests','Guest requests',approvedGuests.reduce((n,p)=>n+response(p.id).friday_seats+response(p.id).lunch_seats,0)],
+    mealMetric('offered-seats','Offered seats',approvedHosts,(p,meal)=>response(p.id)[field(meal)]),
+    mealMetric('available-seats','Available seats',approvedHosts,remaining),
+    mealMetric('guest-requests','Total guest requests',approvedGuests,(p,meal)=>response(p.id)[field(meal)]),
+    mealMetric('remaining-requests','Remaining guest requests',approvedGuests,needsSeat),
     ['suggested-matches','Pending approval',matches.filter(x=>x.status==='suggested').length],
     ['approved-matches','Approved matches',matches.filter(x=>x.status==='approved').length]
   ];
@@ -158,7 +163,7 @@ function render(){
     const filters=el('nav',undefined,panel);
     filters.className='directory-filters';
     filters.setAttribute('aria-label',label+' filters');
-    const choices=role==='host'?[['offered-seats','Offered seats'],['available-seats','Available seats']]:[['guest-requests','Guest requests']];
+    const choices=role==='host'?[['offered-seats','Offered seats'],['available-seats','Available seats']]:[['guest-requests','Total guest requests'],['remaining-requests','Remaining guest requests']];
     choices.push([role+'-declines','Declines'],[role+'-waiting','Awaiting response']);
     for (const [key,title] of choices) {
       const option=el('a',title,filters);
@@ -177,6 +182,8 @@ function render(){
       else item.classList.add(role==='host'?'offered-seats':'guest-requests');
       if(role==='host' && (remaining(p,'friday')>0 || remaining(p,'lunch')>0))
         item.classList.add('available-seats');
+      if(role==='guest' && ['friday','lunch'].some(meal=>needsSeat(p,meal)))
+        item.classList.add('remaining-requests');
       const details=el('div',undefined,item);
       el('strong',name(p),details);
       el('div',p.neighborhood,details).className='muted';
@@ -287,11 +294,7 @@ function renderMatchingBoard(hosts, guests, date) {
     columns.replaceChildren();
     const meal = matchingMeal;
     const available = hosts.filter((p) => remaining(p, meal) > 0);
-    const waiting = guests.filter(
-      (p) =>
-        response(p.id)[field(meal)] === 1 &&
-        !matches.some((x) => x.guest_id === p.id && x.meal === meal),
-    );
+    const waiting = guests.filter(p=>needsSeat(p,meal));
     function update() {
       save.disabled = !(guest && host);
       summary.textContent =

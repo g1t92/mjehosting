@@ -38,11 +38,9 @@
   .stats a.stat::after { display:none; }
   .directory-filters small { width:100%; margin-top:4px; }
 }
-#weekly-stats { grid-template-columns: repeat(6,minmax(0,1fr)); margin: 12px 0 8px; }
+#weekly-stats { grid-template-columns: repeat(2,minmax(0,1fr)); margin: 12px 0 8px; }
 .week-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; }
-#weekly-stats .stat {grid-column:span 2}
-#weekly-stats .stat:nth-child(-n+2) {grid-column:span 3}
-#weekly-stats .stat:nth-child(2) {border-color:#b6dad2;background:#edf8f5}
+#weekly-stats .stat:nth-child(2), #weekly-stats .stat:nth-child(4) {border-color:#b6dad2;background:#edf8f5}
 #weekly-stats .meal-counts {display:flex;flex-wrap:wrap;gap:2px 18px;color:var(--muted);font-size:13px}
 #invite-result {color:var(--green)}
 #invite-result[data-error=true] {color:#942c2c}
@@ -50,8 +48,8 @@
 @media(max-width:760px) {
   #weekly-stats .stat {padding:10px;line-height:1.3}
   #weekly-stats small {display:block; text-wrap:balance}
-  #weekly-stats .stat:nth-child(n+3) small {min-height:2.6em}
-  #weekly-stats .stat:nth-child(n+3) {text-align:center;padding-inline:4px}
+  #weekly-stats .stat:nth-child(n+5) small {min-height:2.6em}
+  #weekly-stats .stat:nth-child(n+5) {text-align:center;padding-inline:4px}
   .stats { gap:8px; }
   .stat { padding:12px; }
 }
@@ -171,7 +169,7 @@
 <div class="week-heading"><h2 id="weekly-title">Weekly dashboard</h2>
 <div class="row"><label>Shabbat starts (Friday) <input type="date" id="week" min="1900-01-05" step="7" required></label><button id="refresh">Load week</button></div></div>
 <div id="weekly-stats" class="stats"></div>
-<small>Offered seats are all the seats hosts volunteered. Pending and approved matches each reserve a seat. Cancelling a match makes that seat available again.</small>
+<small>Offered seats are all the seats hosts volunteered. Each meal counts as one guest request. Pending and approved matches reserve seats and reduce remaining requests. Cancelling a match restores both the seat and the request.</small>
 <section class="panel" id="weekly-links">
 <h3>Weekly response links</h3>
 <p id="weekly-counts"></p>

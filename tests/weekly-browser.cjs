@@ -275,7 +275,7 @@ const { chromium } = require("playwright"),
     assert.match(await page.textContent("#weekly-counts"), /1 unavailable/);
     assert.deepEqual(
       await page.locator("#weekly-stats strong").allTextContents(),
-      ["4", "4", "0", "0", "0"],
+      ["4", "4", "0", "0", "0", "0"],
     );
     assert.equal(actions.filter((a) => a === "save").length, 4);
     await page.getByRole("button", { name: "Edit availability" }).click();
@@ -297,7 +297,7 @@ const { chromium } = require("playwright"),
       );
     };
     answers.get("2").friday_seats = 1;
-    await stats("4,4,1,0,0");
+    await stats("4,4,1,1,0,0");
     const board = page.locator("#matching-board");
     const savePair = board.getByText("Save for approval");
     assert.ok(await savePair.isDisabled());
@@ -318,8 +318,7 @@ const { chromium } = require("playwright"),
       host_id: "1",
       shabbat: "2099-01-03",
     });
-    answers.get("2").friday_seats = 0;
-    await stats("4,3,0,1,0");
+    await stats("4,3,1,0,1,0");
     assert.deepEqual(
       await page.locator(".meal-counts span").allTextContents(),
       [
@@ -327,6 +326,10 @@ const { chromium } = require("playwright"),
         "Shabbat lunch · 1",
         "Friday dinner · 2",
         "Shabbat lunch · 1",
+        "Friday dinner · 1",
+        "Shabbat lunch · 0",
+        "Friday dinner · 0",
+        "Shabbat lunch · 0",
       ],
     );
     await page
@@ -336,7 +339,7 @@ const { chromium } = require("playwright"),
     await page
       .getByText(/Match approved.*host: accepted, guest: skipped/)
       .waitFor();
-    await stats("4,3,0,0,1");
+    await stats("4,3,1,0,0,1");
     for (const width of [320, 375, 768, 1024, 1240]) {
       await page.setViewportSize({ width, height: 950 });
       assert(
@@ -371,7 +374,7 @@ const { chromium } = require("playwright"),
     await page.getByText(/Test accepted by Resend/).waitFor();
     assert.equal(sent, 2);
     matches.pop();
-    await stats("4,4,0,0,0");
+    await stats("4,4,1,1,0,0");
     await page.selectOption("#weekly-person", "2");
     const send = page.locator("#send-invite");
     await send.evaluate((b) => {
