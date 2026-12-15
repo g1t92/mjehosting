@@ -69,8 +69,9 @@
 #link-message{color:#176a76}
 #directory .task>div{min-width:0;overflow-wrap:anywhere}
 .admin-views {display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:18px 0}
-.admin-views a, #people-directory a {color:var(--green);font-weight:650;text-underline-offset:3px}
-.admin-views a {padding:10px 12px;border-radius:6px}
+.admin-views :is(a,button), #people-directory a {color:var(--green);font-weight:650;text-underline-offset:3px}
+.admin-views :is(a,button) {padding:10px 12px;border-radius:6px;text-decoration:underline}
+.admin-views button {background:transparent;filter:none}
 .admin-views a[aria-current] {background:#e4f2ef;text-decoration:none}
 #people-directory {margin:22px 0;scroll-margin-top:18px}
 #people-directory h2,#people-count {margin:0}
