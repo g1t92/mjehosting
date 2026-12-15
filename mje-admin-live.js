@@ -107,10 +107,18 @@ async function openStaffView() {
     ['#pending',['participant','pending']]
   ]);
   const [role,filter]=views.get(location.hash)||[];
+  const reporting=location.hash==='#analytics';
+  $('analytics').hidden=!reporting;
   $('people-directory').hidden=!role;
-  $('dashboard-view').hidden=!!role;
-  $('status').hidden=!!role;
-  for(const id of ['host','guest','dashboard']) $(id+'-nav').removeAttribute('aria-current');
+  $('dashboard-view').hidden=!!role||reporting;
+  $('status').hidden=!!role||reporting;
+  for(const id of ['host','guest','dashboard','analytics']) $(id+'-nav').removeAttribute('aria-current');
+  if(reporting){
+    peopleDirectory.close();
+    $('comm_panel').hidden=true;
+    $('analytics-nav').setAttribute('aria-current','page');
+    return analyticsView.open($('analytics'),$('week').value);
+  }
   if(role!=='participant') $((role||'dashboard')+'-nav').setAttribute('aria-current','page');
   if(role){
     const pending=peopleDirectory.loadPeople(role,filter);
