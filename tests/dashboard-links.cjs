@@ -174,7 +174,7 @@ const fs = require("node:fs");
           await page.screenshot({ path: "nav" + width + ".png" });
         if (group.endsWith("-matches"))
           assert.equal(
-            (await panel.innerText()).includes("Host handoff"),
+            (await panel.innerText()).includes("Host contact"),
             target === "approved-matches",
           );
         await panel.getByRole("link", { name: /Back to/ }).click();

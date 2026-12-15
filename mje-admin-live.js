@@ -208,6 +208,7 @@ function render(){
         const actions=el('div',undefined,handoff);
         actions.style.cssText='display:flex;flex-wrap:wrap;gap:12px;align-items:center';
         if(h.email&&h.email_consent&&/^[^\s@,:;?]+@[^\s@,:;?]+\.[^\s@,:;?]+$/.test(h.email)){
+          if(p.phone?.trim())hostEmailButton(actions,x.id);
           const a=el('a','Draft host email',actions);
           a.href='mailto:'+encodeURIComponent(h.email)+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(draft);
         }
@@ -217,7 +218,7 @@ function render(){
           a.href='sms:'+phone+'?body='+encodeURIComponent(draft);
         }
         button(actions,'Copy handoff message',async()=>{await navigator.clipboard.writeText(draft);status('Handoff message copied. Review before sending.')});
-        el('p','Staff-initiated only. Review before sending; email and text links open your own messaging app. Respect contact preferences.',handoff).className='muted';
+        el('p','Staff-initiated only. Review before sending; only Draft and Text links open your own messaging app. Respect contact preferences.',handoff).className='muted';
       }
       if(x.status==='suggested')button(row,'Approve',async()=>{await db('mje_matches','?id=eq.'+q(x.id),'PATCH',{status:'approved'});await load()});
       button(row,'Cancel',async()=>{await db('mje_matches','?id=eq.'+q(x.id),'PATCH',{status:'cancelled'});await load()});
@@ -226,3 +227,87 @@ function render(){
 }
 $('generate').onclick=()=>run(async()=>{await load();let count=0;for(const p of participants.filter(p=>p.role==='guest'&&p.status==='approved'&&p.share_consent)){for(const m of ['friday','lunch']){if(response(p.id)[field(m)]!==1||matches.some(x=>x.guest_id===p.id&&x.meal===m))continue;const h=participants.filter(h=>h.role==='host'&&remaining(h,m)>0).sort((a,b)=>Number(b.neighborhood===p.neighborhood)-Number(a.neighborhood===p.neighborhood)||remaining(b,m)-remaining(a,m))[0];if(!h)continue;const payload={shabbat:week,guest_id:p.id,host_id:h.id,meal:m,status:'suggested'};await db('mje_matches','','POST',payload);matches.push(payload);count++}}await load();status(count+' suggestions created. Review before sharing.')},$('generate'));
 run(openWorkspace);
+
+function hostEmailButton(actions, match) {
+  const call = (action, ticket) =>
+    request(
+      '/functions/v1/mje-host-email',
+      'POST',
+      { match, action, ticket },
+      true,
+      '',
+    );
+  const note = el('span', 'Test inbox only', actions);
+  note.setAttribute('role', 'status');
+  function describe(result) {
+    const labels = {
+      accepted: 'Test accepted by Resend',
+      failed: 'Test rejected',
+      sending: 'Sending or awaiting review',
+      unknown: 'Outcome unknown — check Resend before retrying',
+    };
+    return (
+      labels[result.status] +
+      ' · ' +
+      new Date(result.timestamp).toLocaleString()
+    );
+  }
+  const open = button(actions, 'Send host email', async () => {
+    note.textContent = 'Checking test access and consent…';
+    let preview;
+    try {
+      preview = await call('preview');
+    } catch {
+      note.textContent =
+        'Preview unavailable. Check pilot administrator access and consent.';
+      return;
+    }
+    if (!open.isConnected) return;
+    note.textContent = preview.status ? describe(preview) : 'Test inbox only';
+    const dialog = el('dialog', undefined, document.body);
+    dialog.style.cssText =
+      'max-width:min(32rem,85vw);border:1px solid #d9e4e1;border-radius:12px;overflow-wrap:anywhere';
+    dialog.setAttribute('aria-label', 'Host email preview');
+    dialog.onclose = () => dialog.remove();
+    el('h2', 'Host email preview', dialog);
+    el(
+      'p',
+      'Test only · To ' +
+        preview.to +
+        ' · The host will not receive this email.',
+      dialog,
+    );
+    el('strong', preview.subject, dialog);
+    el('p', preview.body, dialog).style.whiteSpace = 'pre-wrap';
+    if (preview.status) el('p', describe(preview), dialog);
+    const cancel = el('button', 'Cancel', dialog);
+    cancel.onclick = () => dialog.close();
+    if (preview.action) {
+      const label = {
+        send: 'Confirm test send',
+        resend: 'Confirm test resend',
+        retry: 'Confirm test retry',
+      }[preview.action];
+      const confirm = el('button', label, dialog);
+      confirm.onclick = async () => {
+        if (confirm.disabled) return;
+        confirm.disabled = true;
+        dialog.close();
+        open.disabled = true;
+        note.textContent = 'Sending test…';
+        try {
+          const result = await call(preview.action, preview.ticket);
+          note.textContent = describe(result);
+          if (result.status === 'accepted')
+            open.textContent = 'Resend host email';
+        } catch {
+          note.textContent =
+            'Could not confirm result. Reopen preview to check status.';
+        } finally {
+          open.disabled = false;
+        }
+      };
+    }
+    dialog.showModal();
+  });
+}

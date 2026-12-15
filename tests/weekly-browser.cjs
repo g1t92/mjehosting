@@ -15,6 +15,7 @@ const { chromium } = require("playwright"),
     const matches = [],
       history = [],
       mail = [];
+    let sent = 0;
     let mailFailed = false;
     const errors = [],
       answers = new Map(),
@@ -23,6 +24,8 @@ const { chromium } = require("playwright"),
     context.on("page", (p) => p.on("pageerror", (e) => errors.push(e.message)));
     const people = ["host", "guest", "pending"].map((role, i) => ({
       id: String(i + 1),
+      email: "person@example.test",
+      phone: "5551234567",
       first_name: i === 0 ? "Alex" : "Ruth",
       last_name: "Example",
       role: i === 0 ? "host" : "guest",
@@ -45,6 +48,25 @@ const { chromium } = require("playwright"),
       }
       const reply = (json) =>
         r.fulfill({ json, headers: { "access-control-allow-origin": "*" } });
+      if (path === "functions/v1/mje-host-email") {
+        const { match, action, ticket } = req.postDataJSON();
+        assert.equal(match, "test-match");
+        if (action === "preview")
+          return reply({
+            to: "pilot@example.test",
+            subject: "Dinner",
+            body: "Ruth Example 5551234567",
+            ticket: "test",
+            action: sent ? "resend" : "send",
+          });
+        assert.equal(action, sent ? "resend" : "send");
+        assert.equal(ticket, "test");
+        sent++;
+        return reply({
+          status: "accepted",
+          timestamp: new Date().toISOString(),
+        });
+      }
       if (path === "functions/v1/mje-test-sms") {
         const payload = req.postDataJSON();
         assert.equal(req.headers().authorization, "Bearer fake");
@@ -267,6 +289,7 @@ const { chromium } = require("playwright"),
       );
     };
     matches.push({
+      id: "test-match",
       meal: "friday",
       status: "suggested",
       guest_id: "2",
@@ -300,6 +323,23 @@ const { chromium } = require("playwright"),
           .locator('[aria-labelledby="weekly-title"]')
           .screenshot({ path: "seats" + width + ".png" });
     }
+    const hostSend = page.getByRole("button", {
+      name: "Send host email",
+      exact: true,
+    });
+    await hostSend.click();
+    await page.locator("dialog").getByText("Ruth Example 5551234567").waitFor();
+    await page.locator("dialog button").first().click();
+    assert.equal(sent, 0);
+    await hostSend.click();
+    await page.getByText("Confirm test send").evaluate((b) => {
+      b.click();
+      b.click();
+    });
+    await page.getByText("Resend host email").click();
+    await page.getByText("Confirm test resend").click();
+    await page.getByText(/Test accepted by Resend/).waitFor();
+    assert.equal(sent, 2);
     matches.pop();
     await stats("4,4,0,0,0");
     await page.selectOption("#weekly-person", "2");
