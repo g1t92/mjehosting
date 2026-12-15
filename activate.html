@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://npeumtdkuywfhpbjvkxu.supabase.co; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Activate staff access · MJE Shabbat Connections</title>
+<style>
+body{font:16px/1.5 system-ui;color:#18394a;background:#f5f7f5;margin:0;padding:6vh 16px}
+main{max-width:25rem;background:white;margin:auto;padding:24px;border:1px solid #dce5e2;border-radius:14px}
+img{width:110px} h1{font-size:1.55rem} input,button{font:inherit;padding:10px;width:100%;box-sizing:border-box;border-radius:6px;border:1px solid #829da1;margin:6px 0 16px}
+button{background:#176a76;color:white;cursor:pointer}a{color:#176a76}
+</style>
+</head>
+<body>
+<main>
+<img src="mje-logo.webp" alt="MJE">
+<h1>Activate staff access</h1>
+<p id="notice" role="status">Set a password for the Shabbat Connections staff dashboard.</p>
+<form hidden>
+<label>New password (at least 12 characters)<input required type="password" minlength="12" autocomplete="new-password"></label>
+<label>Confirm password<input required type="password" autocomplete="new-password"></label>
+<button>Accept invitation</button>
+</form>
+<a href="admin.html">Go to staff sign-in</a>
+</main>
+<script src="mje-live.js"></script>
+<script src="activate.js"></script>
+</body>
+</html>
