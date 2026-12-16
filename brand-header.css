@@ -27,3 +27,42 @@ header .program-brand img { width: 252px; }
   header .mje-brand img { width: 92px; }
   header .program-brand img { width: 176px; }
 }
+
+/* Host and guest pages share the overview's filled and outlined actions. */
+.role-nav .role-button,
+.role-nav ~ main :is(.cta, button) {
+  border: 1px solid #214638;
+  border-radius: 40px;
+  padding: 14px 22px;
+  background: #214638;
+  color: white;
+  text-align: center;
+  font: 600 16px system-ui, sans-serif;
+}
+.role-nav .role-button {
+  height: auto;
+  min-height: 48px;
+}
+.role-nav .role-indicator { display: none; }
+.role-nav .role-button:not([aria-current="page"]) {
+  background: transparent;
+  color: #214638;
+}
+.role-nav .role-button:is(:hover, :focus-visible),
+.role-nav ~ main :is(.cta, button:enabled):hover {
+  background: #365f49;
+  color: white;
+}
+.role-nav ~ main .cta::after {
+  content: " →" / "";
+  margin-left: 8px;
+}
+.role-nav ~ main button:disabled { opacity: .65; cursor: default; }
+@media (max-width: 600px) {
+  .role-nav .role-button,
+  .role-nav ~ main :is(.cta, button) {
+    padding: 14px 12px;
+    font-size: 14px;
+  }
+  .role-nav ~ main .cta::after { margin-left: 0; }
+}
