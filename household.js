@@ -18,12 +18,11 @@ function spouseFields(parent, profile = {}) {
   box.innerHTML = `<legend>Hosting with a spouse?</legend>
     <select aria-label="Hosting with a spouse?"><option>No</option><option>Yes</option></select>
     <div hidden>
-      <p>One household, one availability response. Only names are shared with matched guests.</p>
+      <p>One household, one availability response. MJE keeps host and spouse details private. Hosts contact guests directly.</p>
       <label class="field">Spouse’s first name<input name="spouse_first_name" maxlength="80" required></label>
       <label class="field">Spouse’s last name<input name="spouse_last_name" maxlength="80" required></label>
       <label class="field">Spouse’s email (optional)<input name="spouse_email" type="email" maxlength="254"></label>
       <label class="field">Spouse’s phone (optional)<input name="spouse_phone" type="tel" maxlength="32"></label>
-      <label><input type="checkbox" required name="spouse_share_consent"> Required · The spouse agrees to be listed and named to matched guests.</label>
       <p><label><input type="checkbox" name="spouse_email_consent"> The spouse agrees to receive hosting emails when live delivery is enabled.</label></p>
     </div>`;
   parent.append(box);
@@ -48,9 +47,7 @@ function spouseFields(parent, profile = {}) {
   select.onchange = opt.onchange = sync;
   for (const field of inputs.slice(0, 2))
     field.oninput = () => {
-      opt.checked = fields.querySelector(
-        "[name=spouse_share_consent]",
-      ).checked = false;
+      opt.checked = false;
       sync();
     };
   email.oninput = () => {
@@ -64,8 +61,6 @@ function spouseFields(parent, profile = {}) {
     for (const field of inputs) {
       if (!field.checkValidity()) {
         field.focus();
-        if (field.name === "spouse_share_consent")
-          throw Error("Confirm permission to share the spouse’s name before saving.");
         if (field === email)
           throw Error("Enter a valid spouse email or turn off hosting emails and leave it blank.");
         throw Error("Enter both spouse names.");

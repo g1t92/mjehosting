@@ -22,6 +22,7 @@ for (const f of [
   "20261215142000_host_email_tests",
   "20261216010000_participant_groups",
   "20261216020000_host_spouses",
+  "20261216030000_private_host_households",
 ])
   await exec(readFileSync("supabase/migrations/" + f + ".sql", "utf8"));
 await exec(`
@@ -76,7 +77,7 @@ await assert.rejects(
   /Attendance/,
 );
 await assert.rejects(exec("update mje_participants set spouse_first_name='Lee' where role='host'"),/host_spouse_details/);
-await exec("update mje_participants set spouse_first_name='Lee',spouse_last_name='Jones',spouse_share_consent=true,spouse_email='lee@example.test',spouse_phone='5552222222' where role='host'");
+await exec("update mje_participants set spouse_first_name='Lee',spouse_last_name='Jones',spouse_email='lee@example.test',spouse_phone='5552222222' where role='host'");
 for (const op of ["preview", "auto_guest"]) {
   const msg = (
     await one(
@@ -84,7 +85,10 @@ for (const op of ["preview", "auto_guest"]) {
     )
   ).result;
   assert.match(msg.body, /2 seats/);
-  if(op==="auto_guest") assert.match(msg.body,/Alex Sample & Lee Jones/);
+  if(op==="auto_guest") {
+    assert.match(msg.body,/Your host will reach out directly/);
+    assert.doesNotMatch(msg.subject + msg.body,/Alex|Sample|Lee|Jones|5551001234|host@example/);
+  }
   assert.doesNotMatch(msg.body,/5552222222|lee@example/);
   assert.doesNotMatch(msg.body, /Example Spouse/);
 }

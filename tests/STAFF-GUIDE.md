@@ -28,7 +28,7 @@ Use Node 24, Playwright with Chromium, and @electric-sql/pglite. Run node tests/
 
 ### Hosting households
 
-Use Add host or the host registration form and select Yes under Hosting with a spouse. For an existing host, open Edit user in the host directory. Save spouse details separately. Selecting No and saving removes the spouse. Confirm permission to list both names with matched guests. Hosting email permission is separate and does not enable delivery during the pilot. The primary host retains one weekly link and one set of seat totals.
+Use Add host or the host registration form and select Yes under Hosting with a spouse. For an existing host, open Edit user in the host directory. Save spouse details separately. Selecting No and saving removes the spouse. Keep both names and all host contact details private. The host initiates contact. Hosting email permission is separate and does not enable delivery during the pilot. The primary host retains one weekly link and one set of seat totals.
 
 ### Staff changes to weekly seats
 
