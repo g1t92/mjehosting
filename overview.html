@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Shabbat Connections | Manhattan Jewish Experience</title>
+<link rel="icon" href="./mje-logo.webp">
+<style>
+* {box-sizing:border-box}
+body {margin:0;background:#fcf9f1;color:#214638;font:16px/1.6 system-ui,sans-serif}
+.wrap {width:min(1180px,89%);margin:auto}
+header,nav,footer,.choices {display:flex;align-items:center;gap:2rem}
+header,footer {justify-content:space-between;padding:18px 0;border-bottom:1px solid #d8ddd0}
+img {display:block;max-width:100%;height:auto}
+header img {mix-blend-mode:multiply}
+a {color:inherit;text-decoration:none;font-weight:600;font-size:15px}
+a:hover {text-decoration:underline;text-underline-offset:5px}
+.hero,.faq {display:grid;grid-template-columns:1fr 1.13fr;align-items:center;gap:5%;padding:clamp(42px,5.5vw,86px) 0}
+.table {border-radius:45% 45% 5px 5px / 32% 32% 5px 5px;aspect-ratio:1.16;object-fit:cover}
+.label {color:#924123;font-size:12px;letter-spacing:.13em;font-weight:750;text-transform:uppercase;margin:0 0 20px}
+h1,h2,h3 {font:normal 3rem/1.08 Georgia,serif;letter-spacing:-.04em;margin:0}
+h1 {font-size:clamp(3rem,5.2vw,4.5rem)}
+em {color:#a04424}
+.intro {font-size:clamp(17px,1.35vw,20px);max-width:46ch;color:#405649;margin:24px 0 30px}
+.choices {gap:12px;flex-wrap:wrap}
+button {border:1px solid #214638;background:#214638;color:white;border-radius:40px;padding:14px 22px;font:600 16px system-ui;cursor:pointer}
+button span {margin-left:12px}
+[data-role=guest] {background:transparent;color:inherit}
+button:hover {background:#365f49;color:white}
+small {display:block;margin-top:16px;color:#596858;font-size:14px}
+#week {background:#204636;color:#fffaf0;padding:58px 0 66px}
+ol {list-style:none;display:grid;grid-template-columns:repeat(3,1fr);gap:5%;padding:0;margin:36px 0 0;counter-reset:step}
+li {counter-increment:step;color:#e1e9df}
+li:before {content:counter(step,decimal-leading-zero);display:block;border-top:1px solid #ffffff52;padding-top:16px;color:#f0bf89;letter-spacing:.12em;font-weight:650}
+h3 {font-size:29px;margin:12px 0;color:white}
+.faq {align-items:start;grid-template-columns:2fr 3fr}
+details {border-bottom:1px solid #c6cec1}
+summary {cursor:pointer;display:flex;justify-content:space-between;gap:20px;padding:19px 0;font-weight:600}
+summary:after {content:'+';font:24px Georgia}
+details[open] summary:after {content:'−'}
+details p {margin:0 0 22px}
+footer {border-top:1px solid #d8ddd0;padding:28px 0}
+dialog {background:#fcf9f1;color:inherit;border:0;border-radius:18px;width:min(92%,500px);padding:32px}
+dialog::backdrop {background:#0a271ec9}
+dialog h2 {font-size:36px}
+@media(max-width:950px){
+  .hero,.faq,ol {grid-template-columns:1fr;gap:32px}
+  .wrap {max-width:680px}
+  .intro {max-width:none}
+  .table {aspect-ratio:1.45}
+  h1 {font-size:clamp(37px,10.5vw,68px)}
+  h2 {font-size:38px}
+  #week {padding:40px 0}
+}
+@media(max-width:600px){
+  header {flex-wrap:wrap;gap:14px}
+  header a:first-child img {width:47vw}
+  header a:last-child img {width:19vw}
+  nav {order:3;width:100%;gap:24px}
+  .label {font-size:10px}
+  .choices {gap:8px}
+  button {padding:14px 12px;font-size:14px}
+  button span {margin-left:3px}
+  footer a {font-size:13px}
+  footer a:last-child {flex:none}
+}
+</style>
+</head>
+<body id="top">
+<header class="wrap">
+  <a href="#top"><img src="./shabbat-connections.svg" width="211" alt="Shabbat Connections"></a>
+  <nav aria-label="Overview"><a href="#week">How it works</a><a href="#questions">FAQs</a></nav>
+  <a href="https://www.jewishexperience.org/"><img src="./mje-logo.webp" width="94" alt="Manhattan Jewish Experience"></a>
+</header>
+<main>
+  <section class="wrap hero">
+    <div>
+      <p class="label">Upper West Side &nbsp;·&nbsp; Upper East Side</p>
+      <h1>Share a meal.<br><em>Find community.</em></h1>
+      <p class="intro">Manhattan Jewish Experience brings hosts and guests together for Friday night dinner and Shabbat lunch in homes across the Upper West and Upper East Sides.</p>
+      <div class="choices">
+        <button data-role="host">I’d like to host <span aria-hidden="true">→</span></button>
+        <button data-role="guest">I’d like to join <span aria-hidden="true">→</span></button>
+      </div>
+      <small>Currently by invitation only. No weekly commitment.</small>
+    </div>
+    <img class="table" src="./hero-shabbat-table.png" alt="Friends around a candlelit Shabbat table with challah and flowers" width="1448" height="1086">
+  </section>
+  <section id="week">
+    <div class="wrap">
+      <h2>How it works</h2>
+      <ol>
+        <li><h3>Meet MJE</h3>After you’re invited, register with the MJE team. Staff review every host and guest before making introductions.</li>
+        <li><h3>Choose your meals</h3>Starting Sunday, approved participants can offer seats or request a meal. Reply by Tuesday at 9 PM Eastern for dinner, lunch or both.</li>
+        <li><h3>Make plans together</h3>On Wednesday, MJE reviews requests and confirms matches. If you’re matched, the host reaches out by Thursday evening to arrange the details.</li>
+      </ol>
+    </div>
+  </section>
+  <section class="wrap faq" id="questions">
+    <h2>Common questions</h2>
+    <div>
+      <details><summary>How do I get started?</summary><p>We’re starting with a small group by invitation. If you’ve received an invitation, follow the instructions from your MJE contact. Public registration isn’t open yet.</p></details>
+      <details><summary>Do I need to participate every week?</summary><p>No. Choose the weeks and meals that work for you. You can also decline for the week.</p></details>
+      <details><summary>Can I bring someone with me?</summary><p>You can request two seats for yourself and a companion. A spouse can join without a profile. Another guest needs MJE approval and shouldn’t make a separate request for the same meal.</p></details>
+      <details><summary>Is a seat guaranteed?</summary><p>It depends on available seats. Wait for MJE to confirm your match before making plans. Include any dietary needs in your weekly request and discuss them with your host.</p></details>
+      <details><summary>Who sees my contact information?</summary><p>After MJE approves a match, we share the guest’s name and phone number with the host only with the guest’s permission. The host contacts the guest directly. MJE keeps host contact details private.</p></details>
+      <details><summary>What if my plans change?</summary><p>Before the deadline, reopen your private response link to make changes. If you’ve already been matched or the link has closed, contact the MJE team as soon as possible.</p></details>
+    </div>
+  </section>
+</main>
+<footer class="wrap"><a href="https://www.jewishexperience.org/">Manhattan Jewish Experience</a><a href="#top">Back to top ↑</a></footer>
+<dialog id="host" aria-labelledby="host-title">
+  <p class="label">Hosting</p><h2 id="host-title">Make room at your table</h2>
+  <p>Offer as many extra seats as you have for Friday dinner or Shabbat lunch. Once MJE confirms a match, you’ll contact your guests to share the time, address and meal details.</p>
+  <p>Hosting is by invitation. If you’ve been invited, reply to your MJE contact to register your household.</p>
+  <form method="dialog"><button>Close</button></form>
+</dialog>
+<dialog id="guest" aria-labelledby="guest-title">
+  <p class="label">Joining a meal</p><h2 id="guest-title">Find a seat for Shabbat</h2>
+  <p>Choose Friday dinner, Shabbat lunch or both. Tell us about dietary needs or a companion when you request a seat. If MJE finds a match, your host will contact you directly.</p>
+  <p>Guest registration is by invitation. If you’ve been invited, reply to your MJE contact to get started.</p>
+  <form method="dialog"><button>Close</button></form>
+</dialog>
+<script>
+  for (const button of document.querySelectorAll('[data-role]')) {
+    button.addEventListener('click', () => document.getElementById(button.dataset.role).showModal());
+  }
+</script>
+</body>
+</html>
