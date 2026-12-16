@@ -28,13 +28,33 @@ header .program-brand img { width: 252px; }
   header .program-brand img { width: 176px; }
 }
 
+/* Keep the staff portal independent of the participant palette. */
+body:has(> .role-nav) {
+  --cream: #fbfaf6;
+  --ink: #19364a;
+  --green: #006e70;
+  --muted: #465f6b;
+  accent-color: var(--green);
+}
+.role-nav ~ main :is(h1, h2, h3) { color: #173c63; }
+.role-nav ~ main :is(.week-note, .notice, .num) {
+  background: #e0f5ef;
+  border-color: #94cec1;
+}
+.role-nav ~ main :is(.section, details),
+.role-nav ~ footer { border-color: #cbdeda; }
+.role-nav ~ main .sample-action { background: var(--green); }
+.role-nav ~ main .sample-notes { color: var(--muted); }
+.role-nav ~ main :is(input, select) { border-color: #79938f; }
+body:has(> .role-nav) :focus-visible { outline-color: #433d8d; }
+
 /* Host and guest pages share the overview's filled and outlined actions. */
 .role-nav .role-button,
 .role-nav ~ main :is(.cta, button) {
-  border: 1px solid #214638;
+  border: 1px solid #006e70;
   border-radius: 40px;
   padding: 14px 22px;
-  background: #214638;
+  background: #006e70;
   color: white;
   text-align: center;
   font: 600 16px system-ui, sans-serif;
@@ -46,11 +66,11 @@ header .program-brand img { width: 252px; }
 .role-nav .role-indicator { display: none; }
 .role-nav .role-button:not([aria-current="page"]) {
   background: transparent;
-  color: #214638;
+  color: #006e70;
 }
 .role-nav .role-button:is(:hover, :focus-visible),
 .role-nav ~ main :is(.cta, button:enabled):hover {
-  background: #365f49;
+  background: #114e65;
   color: white;
 }
 .role-nav ~ main .cta::after {
