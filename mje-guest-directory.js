@@ -81,6 +81,23 @@ const peopleDirectory = (() => {
     participantTools.profile(info,p);
     userEditor(info, p, async (action) => {
       changed = true;
+      if (action === "spouse" && details.isConnected) {
+        if (!name(p).toLowerCase().includes(search.value.trim().toLowerCase()) && p.role === "host") search.value = "";
+        render(p.id);
+        const open = list.querySelector("details[open] .people-info");
+        if (open) {
+          const saved = el("p", p.spouse_first_name || p.spouse_name ?
+            "Spouse details saved." : "Spouse removed.", open);
+          saved.setAttribute("role", "status");
+          open.addEventListener("input", () => saved.remove(), {once:true});
+          saved.style.cssText = "background:#e1f4ec;color:#11543d;padding:12px;font-weight:700";
+          open.prepend(saved);
+          saved.tabIndex = -1;
+          saved.focus();
+          saved.scrollIntoView({block:"nearest"});
+        }
+        return;
+      }
       if (get("people-directory").hidden) {
         await load();
         changed = false;

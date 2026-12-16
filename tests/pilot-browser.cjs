@@ -118,16 +118,36 @@ const { chromium } = require("playwright");
       if(role==="host"){
         await page.fill(".host-spouse [name=spouse_last_name]", "Jones");
         assert.equal(await page.isChecked("[name=spouse_email_consent]"),false);
+        await page.click("text=Save spouse details");
+        await page.getByText(/Confirm permission to share/).waitFor();
+        assert.equal(person.spouse_last_name,"Example");
         await page.check("[name=spouse_share_consent]");
         await page.click("text=Save spouse details");
         await page.locator("#people-list summary").filter({hasText:/Lee Jones/}).waitFor();
         await page.click("text=Edit user");
         await page.selectOption(".host-spouse select","No");
         await page.click("text=Save spouse details");
-        await page.locator("#people-result").filter({hasText:/Saved changes.*Jones/}).waitFor();
+        await page.getByText("Spouse removed.").waitFor();
         assert.equal(person.spouse_email,null);
         assert.equal(person.spouse_share_consent,false);
         await page.click("text=Edit user");
+        await page.selectOption(".host-spouse select","Yes");
+        await page.fill("[name=spouse_first_name]","Lee");
+        await page.fill("[name=spouse_last_name]","Example");
+        await page.check("[name=spouse_share_consent]");
+        await page.click("text=Save spouse details");
+        await page.getByText("Spouse details saved.").waitFor();
+        assert.equal(person.spouse_first_name,"Lee");
+        await page.click("text=Edit user");
+      }
+      if (role === "guest") {
+        for (const spouse of ["Pat Test", "Pat Sample", ""]) {
+          await page.fill(".user-actions [name=spouse_name]",spouse);
+          await page.click("text=Save spouse details");
+          await page.getByText(spouse ? "Spouse details saved." : "Spouse removed.").waitFor();
+          assert.equal(person.spouse_name, spouse || null);
+          await page.click("text=Edit user");
+        }
       }
       await page.getByRole("button", { name: "Approve", exact: true }).click();
       await page.getByText("Send test welcome", { exact: true }).waitFor();

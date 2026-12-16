@@ -33,3 +33,5 @@ Use Add host or the host registration form and select Yes under Hosting with a s
 ### Staff changes to weekly seats
 
 Load the Friday in the weekly dashboard. Edit host seats and Edit guest requests show all approved participants, including people who declined or have yet to respond. Open Edit availability or Edit request and save each change. Staff can do this before and after the Tuesday deadline. Check the meal for one guest seat and Two seats for a companion. Cancel an affected match first if changing a reserved guest party or reducing host seats below reservations.
+
+For guests, open Edit user, enter the spouse’s full name with permission, then choose Save spouse details. Clear the name and save to remove it. Check the confirmation in the profile. A saved name can be used for a two-seat request. It does not reserve a seat or change existing matches.

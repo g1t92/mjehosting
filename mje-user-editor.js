@@ -58,10 +58,56 @@ function userEditor(parent, p, afterChange) {
         );
       return values.status || "updated";
     }
+    const panel = el("div", undefined, actions);
+    panel.style.cssText = "flex:1 0 100%;min-width:0";
+    let readSpouse;
     if (p.role === "host") {
-      const readSpouse = spouseFields(actions,p);
-      control("Save spouse details", () => patch(readSpouse()));
+      readSpouse = spouseFields(panel, p);
+    } else {
+      const label = el("label", "Spouse’s full name (with permission)", panel);
+      const input = el("input", undefined, label);
+      input.name = "spouse_name";
+      input.maxLength = 100;
+      input.value = p.spouse_name || "";
+      el("p", "Clear to remove. Weekly requests and existing matches stay unchanged.", panel);
+      readSpouse = () => ({ spouse_name: input.value.trim() || null });
     }
+    const save = el("button", "Save spouse details", panel);
+    save.type = "button";
+    const notice = el("div", "", panel);
+    notice.setAttribute("role", "status");
+    notice.setAttribute("aria-live", "polite");
+    panel.oninput = () => notice.textContent = "";
+    save.onclick = async () => {
+      if (save.disabled) return;
+      let controls = [];
+      try {
+        notice.style.color = "";
+        const values = readSpouse();
+        const keys = Object.keys(values);
+        if (keys.every(k => (p[k] ?? null) === values[k])) {
+          notice.textContent = "No changes to save.";
+          return;
+        }
+        controls = [...wrap.querySelectorAll("button:enabled,input:enabled,select:enabled")];
+        controls.forEach(c => c.disabled = true);
+        notice.textContent = "Saving spouse details…";
+        const rows = await db("mje_participants",
+          "?id=eq." + q(p.id) + "&status=eq." + q(p.status) + "&select=id," + keys.join(","),
+          "PATCH", values, "return=representation");
+        if (rows?.length !== 1 || rows[0].id !== p.id ||
+            keys.some(k => rows[0][k] !== values[k]))
+          throw Error("Couldn’t verify the save. Refresh the directory and check this profile.");
+        Object.assign(p, values);
+        await afterChange("spouse");
+      } catch (err) {
+        notice.style.color = "#942c2c";
+        notice.textContent = /40[13]/.test(err.message) ? "Check your staff sign-in and try again." : err.message;
+        notice.scrollIntoView({block:"nearest"});
+      } finally {
+        controls.forEach(c => c.disabled = false);
+      }
+    };
     control("Edit details", async () => {
       const fields = {
         first_name: "First name",

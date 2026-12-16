@@ -23,8 +23,8 @@ function spouseFields(parent, profile = {}) {
       <label class="field">Spouse’s last name<input name="spouse_last_name" maxlength="80" required></label>
       <label class="field">Spouse’s email (optional)<input name="spouse_email" type="email" maxlength="254"></label>
       <label class="field">Spouse’s phone (optional)<input name="spouse_phone" type="tel" maxlength="32"></label>
-      <label><input type="checkbox" required name="spouse_share_consent"> My spouse agrees to be listed and named to matched guests.</label>
-      <p><label><input type="checkbox" name="spouse_email_consent"> My spouse agrees to receive hosting emails when live delivery is enabled.</label></p>
+      <label><input type="checkbox" required name="spouse_share_consent"> Required · The spouse agrees to be listed and named to matched guests.</label>
+      <p><label><input type="checkbox" name="spouse_email_consent"> The spouse agrees to receive hosting emails when live delivery is enabled.</label></p>
     </div>`;
   parent.append(box);
   for (const checkbox of box.querySelectorAll("input[type=checkbox]"))
@@ -62,7 +62,14 @@ function spouseFields(parent, profile = {}) {
   return () => {
     const patch = {};
     for (const field of inputs) {
-      if (!field.reportValidity()) throw Error("Check the spouse details.");
+      if (!field.checkValidity()) {
+        field.focus();
+        if (field.name === "spouse_share_consent")
+          throw Error("Confirm permission to share the spouse’s name before saving.");
+        if (field === email)
+          throw Error("Enter a valid spouse email or turn off hosting emails and leave it blank.");
+        throw Error("Enter both spouse names.");
+      }
       patch[field.name] =
         field.type === "checkbox"
           ? !fields.hidden && field.checked
