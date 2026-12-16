@@ -47,10 +47,24 @@ function renderWeeklyResponse(parent, personRecord, reply, date) {
           block,
         );
       } else {
-        el("strong", original[i] ? "Requested" : "Not requested", block);
+        el(
+          "strong",
+          original[i]
+            ? original[i] === 2
+              ? "Two requested"
+              : "Requested"
+            : "Not requested",
+          block,
+        );
       }
     });
   }
+  if (reply?.companion_name)
+    el(
+      "p",
+      "Companion · " + reply.companion_name + " (" + reply.companion_kind + ")",
+      section,
+    );
   if (reply?.notes) el("p", "Notes · " + reply.notes, section);
   edit.onclick = () => {
     if (edit.hidden) return;
@@ -77,11 +91,48 @@ function renderWeeklyResponse(parent, personRecord, reply, date) {
         input.value = original[i];
       } else {
         input.type = "checkbox";
-        input.checked = original[i] === 1;
+        input.checked = original[i] > 0;
         input.disabled = reserved[i] > 0;
       }
       return input;
     });
+    const extras = [];
+    let companion, kind;
+    if (!host) {
+      for (const [i, [, label]] of meals.entries()) {
+        const line = el("label", "Two seats · " + label, editor);
+        const check = el("input", undefined, line);
+        check.type = "checkbox";
+        check.checked = original[i] === 2;
+        check.disabled = !!reserved[i];
+        check.onchange = () => {
+          if (check.checked) inputs[i].checked = true;
+          validate();
+        };
+        inputs[i].onchange = () => {
+          if (!inputs[i].checked) check.checked = false;
+          validate();
+        };
+        extras.push(check);
+      }
+      kind = el("select", undefined, el("label", "Companion", editor));
+      for (const [v, t] of [
+        ["spouse", "Spouse"],
+        ["guest", "Approved guest"],
+      ])
+        el("option", t, kind).value = v;
+      kind.value = reply?.companion_kind || "spouse";
+      companion = el(
+        "input",
+        undefined,
+        el("label", "Companion’s full name", editor),
+      );
+      companion.maxLength = 100;
+      companion.value = reply?.companion_name || personRecord.spouse_name || "";
+      companion.disabled = kind.disabled = reserved.some(
+        (r, i) => r && original[i] === 2,
+      );
+    }
     if (reserved.some(Boolean))
       el(
         "p",
@@ -97,13 +148,27 @@ function renderWeeklyResponse(parent, personRecord, reply, date) {
     const error = el("div", undefined, editor);
     error.setAttribute("role", "alert");
     const values = () =>
-      inputs.map((input) =>
-        host ? input.valueAsNumber : Number(input.checked),
+      inputs.map((input, i) =>
+        host
+          ? input.valueAsNumber
+          : input.checked
+            ? extras[i].checked
+              ? 2
+              : 1
+            : 0,
       );
     const validate = () => {
+      const paired = !host && values().includes(2);
+      if (!host)
+        companion.parentElement.hidden = kind.parentElement.hidden = !paired;
       save.disabled =
+        (paired && companion.value.trim().length < 2) ||
         inputs.some((input) => !input.validity.valid) ||
-        (!!reply && values().every((value, i) => value === original[i]));
+        (!!reply &&
+          (!paired ||
+            (companion.value.trim() === reply.companion_name &&
+              kind.value === reply.companion_kind)) &&
+          values().every((value, i) => value === original[i]));
     };
     editor.oninput = validate;
     validate();
@@ -133,6 +198,12 @@ function renderWeeklyResponse(parent, personRecord, reply, date) {
       )
         return;
       const payload = { friday_seats: friday, lunch_seats: lunch };
+      if (!host && (values().includes(2) || reply?.companion_name)) {
+        payload.companion_name = values().includes(2)
+          ? companion.value.trim()
+          : null;
+        payload.companion_kind = values().includes(2) ? kind.value : null;
+      }
       save.disabled = cancel.disabled = true;
       inputs.forEach((input) => (input.disabled = true));
       save.textContent = "Saving…";

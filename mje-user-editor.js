@@ -70,6 +70,7 @@ function userEditor(parent, p, afterChange) {
       for (const [key, label] of Object.entries(fields)) {
         const input = prompt(label, p[key]);
         if (input === null) return false;
+        if(key==="neighborhood" && input.trim()!==p[key] && !["Upper East Side","Upper West Side"].includes(input.trim())) throw Error("Use Upper East Side or Upper West Side.");
         if (!input.trim()) throw Error("Fields cannot be empty.");
         if (input.trim() !== p[key]) values[key] = input.trim();
       }

@@ -150,6 +150,9 @@
           padding: 22px 14px;
         }
       }
+      #pair { background:#edf7f4;padding:14px;border-radius:12px;margin:14px 0 }
+      #pair label:not([hidden]) {display:block;margin:8px 0}
+      #pair input:not([type=checkbox]),#pair select{display:block;font:inherit;width:100%;padding:9px;border:1px solid #97b4ae;border-radius:6px}
     </style>
     <script defer src="mje-live.js"></script>
     <script defer src="weekly.js"></script>
@@ -199,7 +202,16 @@
               ><input type="checkbox" id="decline"
             /></label>
           </fieldset>
-          <label id="notesLabel"
+          <fieldset id="pair" hidden>
+<legend>Bring someone with you</legend>
+<p>Request one extra seat for your spouse or another approved MJE guest. Ask their permission first and submit only one request for the two of you.</p>
+<label><input type="checkbox" id="twoFri"> Two seats at Friday dinner</label>
+<label><input type="checkbox" id="twoSat"> Two seats at Shabbat lunch</label>
+<div id="companion" hidden>
+<label>Joining you<select id="companionKind"><option value="spouse">Spouse</option><option value="guest">Approved MJE guest</option></select></label>
+<label>Companion’s full name<input id="companionName" maxlength="100"></label>
+</div></fieldset>
+<label id="notesLabel"
             >Dietary needs or preferences (optional)<textarea
               id="notes"
               rows="2"

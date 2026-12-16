@@ -97,7 +97,22 @@ export function createWeeklyHandler(env: (name: string) => string | undefined) {
           version.length > 32
         )
           return json({ error: "invalid" });
-        answer = { friday, lunch, notes, version };
+        const { companionName, companionKind } = input;
+        if (
+          companionName !== undefined &&
+          (typeof companionName !== "string" ||
+            companionName.length > 100 ||
+            !["spouse", "guest"].includes(companionKind))
+        )
+          return json({ error: "invalid" });
+        answer = {
+          friday,
+          lunch,
+          notes,
+          version,
+          companionName,
+          companionKind,
+        };
       }
       return json(
         await rpc("mje_weekly_reply", {

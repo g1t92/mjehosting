@@ -226,7 +226,7 @@ const fs = require("node:fs");
     const guest = page.locator("#participant-4 .saved-response");
     await guest.getByRole("button", { name: "Edit request" }).click();
     assert(await guest.locator("input").first().isDisabled());
-    await guest.locator("input").last().check();
+    await guest.locator("input[type=checkbox]").nth(3).check();
     await guest.getByRole("button", { name: "Cancel" }).click();
     assert.equal(writes.length, 0);
     await edit.click();

@@ -7,6 +7,9 @@ const analyticsView = (() => {
     requests: 0,
     seats: 0,
     approved: 0,
+    filled: 0,
+    attended: 0,
+    noShows: 0,
     pending: 0,
     cancelled: 0,
     invited: 0,
@@ -14,10 +17,10 @@ const analyticsView = (() => {
   });
   const finish = (r) => ({
     ...r,
-    fulfillment: rate(r.approved, r.requests),
-    utilization: rate(r.approved, r.seats),
-    unfilled: r.requests - r.approved,
-    unused: r.seats - r.approved,
+    fulfillment: rate(r.filled, r.requests),
+    utilization: rate(r.filled, r.seats),
+    unfilled: r.requests - r.filled,
+    unused: r.seats - r.filled,
     response: rate(r.replied, r.invited),
   });
   const sum = (rows) => {
@@ -84,6 +87,7 @@ const analyticsView = (() => {
     for (const m of matches) {
       if (m.status === "approved" && shiftDate(m.shabbat, -1) < from) {
         prior.add(m.guest_id);
+        if (m.companion_id) prior.add(m.companion_id);
         prior.add(m.host_id);
       }
       const row = addWeek(m.shabbat);
@@ -95,9 +99,17 @@ const analyticsView = (() => {
       reserved.add(key(m.shabbat, m.guest_id, m.meal));
       if (kind !== "approved") continue;
       row[m.meal]++;
-      area(m.guest_id).served++;
-      area(m.host_id).filled++;
-      for (const id of [m.guest_id, m.host_id])
+      const size = m.party_size || 1;
+      for (const bucket of [row, details[meals.indexOf(m.meal)]]) {
+        bucket.filled += size;
+        for (const status of [m.attendance, m.companion_attendance]) {
+          if (status === "attended") bucket.attended++;
+          if (status === "no_show") bucket.noShows++;
+        }
+      }
+      area(m.guest_id).served += size;
+      area(m.host_id).filled += size;
+      for (const id of [m.guest_id, m.host_id, m.companion_id].filter(Boolean))
         served.set(id, (served.get(id) || 0) + 1);
     }
     const answers = new Set();
@@ -161,7 +173,9 @@ const analyticsView = (() => {
         returning: active.filter((p) => prior.has(p.id)).length,
         repeat: active.filter((p) => served.get(p.id) > 1).length,
         average: active.length
-          ? +(total.approved / active.length).toFixed(2)
+          ? +(
+              active.reduce((n, p) => n + served.get(p.id), 0) / active.length
+            ).toFixed(2)
           : null,
         registrations: group.filter(
           (p) => p.date >= from && p.date <= registrationEnd,
@@ -199,14 +213,17 @@ const analyticsView = (() => {
     "Invited",
     "Replies",
     "Response rate",
+    "Seats attended",
+    "No-shows",
+    "Unrecorded",
   ];
   const cells = (label, r) => [
     label,
     r.requests,
-    r.approved,
+    r.filled,
     percent(r.fulfillment),
     r.seats,
-    r.approved,
+    r.filled,
     percent(r.utilization),
     r.approved,
     r.pending,
@@ -216,6 +233,9 @@ const analyticsView = (() => {
     r.invited,
     r.replied,
     percent(r.response),
+    r.attended,
+    r.noShows,
+    r.filled - r.attended - r.noShows,
   ];
   function weeklyRows(report) {
     return [
@@ -255,7 +275,11 @@ const analyticsView = (() => {
         "shabbat,participant_id,friday_seats,lunch_seats",
         "shabbat,participant_id",
       ),
-      all("matches", "shabbat,host_id,guest_id,meal,status", "id"),
+      all(
+        "matches",
+        "shabbat,host_id,guest_id,meal,status,party_size,companion_id,attendance,companion_attendance",
+        "id",
+      ),
       all(
         "communications",
         "shabbat,participant_id",
@@ -389,12 +413,12 @@ const analyticsView = (() => {
       const fields = guest
         ? [
             ["Requested", t.requests],
-            ["Fulfilled", t.approved],
+            ["Fulfilled", t.filled],
             ["Unfulfilled", t.unfilled],
           ]
         : [
             ["Offered", t.seats],
-            ["Filled", t.approved],
+            ["Filled", t.filled],
             ["Unused", t.unused],
           ];
       for (const [label, count] of fields) {
@@ -413,7 +437,7 @@ const analyticsView = (() => {
         details.map((row, i) => [
           titles[i],
           guest ? row.requests : row.seats,
-          row.approved,
+          row.filled,
           percent(guest ? row.fulfillment : row.utilization),
         ]),
       );
@@ -460,12 +484,12 @@ const analyticsView = (() => {
     }
     el(
       "p",
-      "Only approved matches count as fulfilled or filled. Pending reservations remain in both gaps. Attendance is not tracked.",
+      "Only approved matches count as fulfilled or filled. Pending reservations remain in both gaps. A two-person match fills two seats.",
       out,
     );
     el(
       "small",
-      "First-time participants had no earlier approved matches. Returning participants matched before the period. Averages use matched accounts.",
+      "First-time participants had no earlier approved matches. Returning participants matched before the period. Unique counts and averages use linked accounts. Spouses without profiles count toward seats only.",
       out,
     );
     el("h3", "Program overview", out).className = "program-heading";
@@ -490,6 +514,33 @@ const analyticsView = (() => {
       el("strong", value, card);
       el("small", note, card);
     }
+    const attendance = block("Attendance");
+    el(
+      "p",
+      t.attended +
+        " guest visits · " +
+        t.noShows +
+        " no-shows · " +
+        (t.filled - t.attended - t.noShows) +
+        " unrecorded seats",
+      attendance,
+    );
+    el(
+      "small",
+      "Each person counts once per meal. Unrecorded seats include upcoming meals. Attendance rates exclude unrecorded outcomes.",
+      attendance,
+    );
+    table(
+      attendance,
+      ["Meal", "Matched seats", "Attended", "No-shows", "Attendance rate"],
+      details.map((r, i) => [
+        titles[i],
+        r.filled,
+        r.attended,
+        r.noShows,
+        percent(rate(r.attended, r.attended + r.noShows)),
+      ]),
+    );
     if (weekly.length) chart(block("Weekly trends"), weekly);
     const geo = block("Neighborhoods");
     el(

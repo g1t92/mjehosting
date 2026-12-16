@@ -6,6 +6,16 @@
     edit = byId("edit"),
     decline = byId("decline"),
     meals = [byId("fri"), byId("sat")];
+  const pairs = [byId("twoFri"), byId("twoSat")];
+  function syncParty() {
+    pairs.forEach((extra, i) => {
+      if (!meals[i].checked) extra.checked = false;
+      extra.parentElement.hidden = !meals[i].checked;
+    });
+    byId("pair").hidden = host || !meals.some((m) => m.checked);
+    byId("companion").hidden = !pairs.some((extra) => extra.checked);
+  }
+  pairs.forEach((extra) => (extra.onchange = syncParty));
   let data,
     host,
     busy = false;
@@ -43,7 +53,7 @@
         "! " +
         (host
           ? "Count only the extra seats available for guests."
-          : "You can request one seat at either or both meals. Requests are subject to availability.");
+          : "Choose meals for yourself or for two. Requests are subject to availability.");
     byId("deadline").hidden = false;
     byId("deadline").textContent =
       "Respond or make changes by " +
@@ -72,6 +82,12 @@
         field.required = true;
       } else field.checked = !!count;
     });
+    pairs[0].checked = !host && result.friday === 2;
+    pairs[1].checked = !host && result.lunch === 2;
+    byId("companionName").value =
+      result.companionName || result.spouseName || "";
+    byId("companionKind").value = result.companionKind || "spouse";
+    syncParty();
     decline.checked = declined;
     byId("notesLabel").hidden = host;
     byId("notes").value = result.notes || "";
@@ -84,7 +100,9 @@
       host
         ? n + " extra seat" + (n === 1 ? "" : "s")
         : n
-          ? "Requested"
+          ? n === 2
+            ? "Two seats requested"
+            : "Requested"
           : "Skipped";
     notice(
       saved && !declined
@@ -98,6 +116,7 @@
   for (const field of meals)
     field.oninput = () => {
       decline.checked = false;
+      syncParty();
     };
   decline.onchange = () => {
     if (decline.checked)
@@ -105,6 +124,7 @@
         if (host) field.value = 0;
         else field.checked = false;
       }
+    syncParty();
   };
   async function submit(answer) {
     if (busy) return;
@@ -171,12 +191,19 @@
   edit.onclick = () => (data ? show(data, false) : submit());
   form.onsubmit = (e) => {
     e.preventDefault();
-    const [friday, lunch] = meals.map((f) =>
-      host ? Number(f.value) : Number(f.checked),
+    const [friday, lunch] = meals.map((f, i) =>
+      host ? Number(f.value) : f.checked ? (pairs[i].checked ? 2 : 1) : 0,
     );
     if (!friday && !lunch && !decline.checked)
       return notice("Select a meal or choose “Not available this week”.", true);
+    const two = !host && (friday === 2 || lunch === 2);
+    const companionName = byId("companionName").value.trim();
+    if (two && companionName.length < 2)
+      return notice("Enter your companion’s full name.", true);
     submit({
+      ...(two
+        ? { companionName, companionKind: byId("companionKind").value }
+        : {}),
       friday,
       lunch,
       notes: host || decline.checked ? "" : byId("notes").value.trim(),

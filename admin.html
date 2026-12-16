@@ -146,7 +146,20 @@
 #people-list .history {background:#f1f6f6;padding:14px;border-radius:8px;margin-top:12px}
 #people-list .history p {white-space:normal}
 #people-result {color:var(--green)}
-</style><link rel="stylesheet" href="analytics.css"></head><body><header><a class="mje-brand" href="https://www.jewishexperience.org/" aria-label="Manhattan Jewish Experience website"><img src="mje-logo.webp" alt="Manhattan Jewish Experience (MJE)" width="240" height="131"></a><a class="program-brand" href="./index.html" aria-label="Shabbat Connections – return to host and guest pages" style="text-decoration:none;color:inherit;cursor:pointer"><img src="shabbat-connections.svg" alt="Shabbat Connections" width="268" height="64"></a></header><main style="max-width:1100px;margin:24px auto;padding:20px"><h1>Private pilot admin</h1><p>Authorized staff only. Use fictional participant details until public launch.</p><form id="loginform" class="panel"><h2>Staff sign in</h2><label>Email <input type="email" name="email" required autocomplete="username"></label> <label>Password <input type="password" name="password" required autocomplete="current-password"></label> <button>Sign in</button></form><p id="status" role="status" aria-live="polite"></p><section id="workspace" hidden>
+</style><link rel="stylesheet" href="analytics.css"><style>
+.intake button{margin:4px 0}
+#intake{width:min(94vw,640px);border:1px solid var(--line);border-radius:16px;padding:24px;color:var(--ink)}
+#intake::backdrop{background:#102e3ca8}
+#intake label,.profile-tools label,.companion-picker{display:block;margin:10px 0;font-weight:600}
+#intake input:not([type=checkbox]),#intake select,.profile-tools textarea,.companion-picker select{display:block;width:100%;margin-top:4px}
+#intake input[type=checkbox]{width:auto}
+#intake button,.profile-tools button{margin:4px}
+#intake pre{white-space:pre-wrap;max-height:180px;overflow:auto}
+.profile-tools{margin:12px 0;padding:12px;background:#f5f8f7;border-radius:10px;overflow-wrap:anywhere}
+.profile-tools li{margin-bottom:8px}
+.profile-tools select{max-width:100%;margin:6px}
+.repeat-warning{color:#744404;background:#fff3d6;padding:10px;border-radius:8px}
+</style></head><body><header><a class="mje-brand" href="https://www.jewishexperience.org/" aria-label="Manhattan Jewish Experience website"><img src="mje-logo.webp" alt="Manhattan Jewish Experience (MJE)" width="240" height="131"></a><a class="program-brand" href="./index.html" aria-label="Shabbat Connections – return to host and guest pages" style="text-decoration:none;color:inherit;cursor:pointer"><img src="shabbat-connections.svg" alt="Shabbat Connections" width="268" height="64"></a></header><main style="max-width:1100px;margin:24px auto;padding:20px"><h1>Private pilot admin</h1><p>Authorized staff only. Use fictional participant details until public launch.</p><form id="loginform" class="panel"><h2>Staff sign in</h2><label>Email <input type="email" name="email" required autocomplete="username"></label> <label>Password <input type="password" name="password" required autocomplete="current-password"></label> <button>Sign in</button></form><p id="status" role="status" aria-live="polite"></p><section id="workspace" hidden>
 <section class="test-registration" aria-labelledby="test-title">
   <div><h2 id="test-title">Test registration</h2><small>Use fictional details to try either form.</small></div>
   <a href="index.html" class="host-action" aria-label="Test host registration">
@@ -188,6 +201,12 @@
 </section>
 <section id="analytics" aria-label="Analytics" hidden tabindex="-1"></section>
 <div id="dashboard-view">
+<section class="panel intake" aria-label="Staff registration">
+<h2>Add participants</h2>
+<p>Enter pre-vetted members directly or import a list. Adding a record sends no messages.</p>
+<div class="row"><button id="add-host">Add host</button><button id="add-guest">Add guest</button><button id="add-csv" class="secondary">Import CSV</button></div>
+</section>
+
 <section id="participant-summary" tabindex="-1" aria-labelledby="participant-title">
   <div class="row"><h2 id="participant-title">Participant overview</h2><small>All weeks</small></div>
   <div class="stats" id="participant-stats"></div>
@@ -223,4 +242,4 @@
 </div>
 <small>Only the pilot administrator can send a test invitation to the designated test inbox. Creating a link alone sends nothing. Anyone with the link and pilot access can edit this response until the deadline.</small>
 </section>
-</section><div id="directory"></div><h2>Matching</h2><section id="matching-board" class="panel" aria-label="Make a match"></section><div id="matches"></div></div></section></main><script src="mje-live.js"></script><script src="mje-pilot-history.js"></script><script src="mje-sunday-sms.js"></script><script src="mje-weekly-admin.js"></script><script src="mje-user-editor.js"></script><script src="mje-guest-directory.js"></script><script src="mje-response-editor.js"></script><script src="analytics.js"></script><script src="mje-admin-live.js"></script><script src="mje-communications.js"></script></body></html>
+</section><div id="directory"></div><h2>Matching</h2><section id="matching-board" class="panel" aria-label="Make a match"></section><div id="matches"></div></div></section></main><script src="mje-live.js"></script><script src="mje-pilot-history.js"></script><script src="mje-sunday-sms.js"></script><script src="mje-weekly-admin.js"></script><script src="mje-user-editor.js"></script><script src="mje-guest-directory.js"></script><script src="mje-response-editor.js"></script><script src="analytics.js"></script><script src="participants.js"></script><script src="mje-admin-live.js"></script><script src="mje-communications.js"></script></body></html>

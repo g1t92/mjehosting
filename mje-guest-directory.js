@@ -9,7 +9,7 @@ async function listParticipants(role = null) {
         : "";
   const columns = role
     ? "*"
-    : "id,role,first_name,last_name,status,neighborhood,phone,email_consent,sms_consent,share_consent";
+    : "id,role,first_name,last_name,status,neighborhood,spouse_name,phone,email_consent,sms_consent,share_consent";
   const rows = [];
   const limit = 500;
   for (;;) {
@@ -78,6 +78,7 @@ const peopleDirectory = (() => {
       .filter(([allowed]) => allowed)
       .map(([, label]) => label);
     el("p", "Consent on file · " + (consents.join(", ") || "None"), info);
+    participantTools.profile(info,p);
     userEditor(info, p, async (action) => {
       changed = true;
       if (get("people-directory").hidden) {

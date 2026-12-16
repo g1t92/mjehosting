@@ -78,14 +78,16 @@ const { chromium } = require("playwright");
       }))
         await page.fill("#" + key, value);
       await page.selectOption("#area", { index: 1 });
-      if (role === "guest")
-        await page.fill("#connection", "Fictional registration");
+      for(const select of await page.locator("#shabbat_observance,#kosher_kitchen").all())await select.selectOption("Discuss");
+      await page.fill("#connection", "Fictional registration");
       for (const box of await page.locator("input[type=checkbox]").all())
         await box.check();
       await page.locator("button[type=submit]").click();
       const send = page.getByText("Send test acknowledgment", { exact: true });
       await send.waitFor();
       assert.equal(person.role, role);
+      assert.equal(person.connection,'Fictional registration');
+      if(role==='host')assert.equal(person.kosher_kitchen,'Discuss');
       assert.equal(sent.length, 0);
       await send.evaluate((b) => {
         b.click();

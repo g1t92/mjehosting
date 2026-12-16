@@ -23,9 +23,9 @@ $('logout').onclick=logout;$('refresh').onclick=()=>run(load,$('refresh'));
 async function load(){if(!await staff())throw Error('Sign in again.');const selected=selectedWeek();if(!selected)throw Error('Choose a Friday.'); await db('mje_weeks','?on_conflict=shabbat','POST',{shabbat:selected},'resolution=ignore-duplicates,return=minimal');const results=await Promise.all([listParticipants(),db('mje_responses','?shabbat=eq.'+q(selected)),db('mje_matches','?shabbat=eq.'+q(selected)+'&status=neq.cancelled')]);if(selected!==selectedWeek())throw Error('Load the selected week first.');week=selected;[participants,responses,matches]=results;render();status('Week of Friday, '+shiftDate(week,-1)+' loaded.')}
 const person=id=>participants.find(p=>p.id===id), response=id=>responses.find(r=>r.participant_id===id)||{friday_seats:0,lunch_seats:0};
 const field=m=>m==='friday'?'friday_seats':'lunch_seats';
-const used=(id,m)=>matches.filter(x=>x.host_id===id&&x.meal===m).length;
+const used=(id,m)=>matches.filter(x=>x.host_id===id&&x.meal===m).reduce((n,x)=>n+(x.party_size||1),0);
 function needsSeat(p,meal){
-  return response(p.id)[field(meal)]===1 &&
+  return response(p.id)[field(meal)]>0 &&
     !matches.some(x=>x.guest_id===p.id && x.meal===meal);
 }
 function remaining(p,m){return p.status==='approved'?response(p.id)[field(m)]-used(p.id,m):0}
@@ -159,7 +159,7 @@ function render(){
     mealMetric('offered-seats','Offered seats',approvedHosts,(p,meal)=>response(p.id)[field(meal)]),
     mealMetric('available-seats','Available seats',approvedHosts,remaining),
     mealMetric('guest-requests','Total guest requests',approvedGuests,(p,meal)=>response(p.id)[field(meal)]),
-    mealMetric('remaining-requests','Remaining guest requests',approvedGuests,needsSeat),
+    mealMetric('remaining-requests','Remaining guest requests',approvedGuests,(p,m)=>needsSeat(p,m)?response(p.id)[field(m)]:0),
     ['suggested-matches','Pending approval',matches.filter(x=>x.status==='suggested').length],
     ['approved-matches','Approved matches',matches.filter(x=>x.status==='approved').length]
   ];
@@ -211,7 +211,7 @@ function render(){
       const p=person(x.guest_id),h=person(x.host_id),row=el('div',undefined,group);
       row.className='panel';
       const meal=x.meal==='friday'?'Friday dinner':'Shabbat lunch';
-      el('strong',name(p)+' → '+name(h)+' · '+meal,row);
+      el('strong',name(p)+(x.party_size===2?' + '+(person(x.companion_id)?name(person(x.companion_id)):x.companion_name)+' (2 seats)':'')+' → '+name(h)+' · '+meal,row);
       if(x.status==='approved'&&p?.share_consent&&p.status==='approved'&&h?.status==='approved'){
         const handoff=el('div',undefined,row);
         handoff.style.cssText='margin:12px 0;padding:12px;border:1px solid #d9e4e1;border-radius:8px';
@@ -220,7 +220,7 @@ function render(){
         el('strong','Matched guest',handoff);
         el('p',name(p)+' · '+(p.phone||'No phone')+' · '+(p.email||'No email')+' · '+meal,handoff);
         const subject='MJE Shabbat Connections — '+meal+' — '+date;
-        const draft='Hi '+h.first_name+',\n\nThank you for hosting this Shabbat! We matched you with '+name(p)+' for '+meal+' (weekend of '+date+'). Please reach out to your guest directly at '+p.phone+' to coordinate the meal.\n\nThank you!\nThe MJE Team';
+        const draft='Hi '+h.first_name+',\n\nThank you for hosting this Shabbat! We matched you with '+name(p)+(x.party_size===2?' and one companion (2 seats)':'')+' for '+meal+' (weekend of '+date+'). Please reach out to your guest directly at '+p.phone+' to coordinate the meal.\n\nThank you!\nThe MJE Team';
         const actions=el('div',undefined,handoff);
         actions.style.cssText='display:flex;flex-wrap:wrap;gap:12px;align-items:center';
         if(h.email&&h.email_consent&&/^[^\s@,:;?]+@[^\s@,:;?]+\.[^\s@,:;?]+$/.test(h.email)){
@@ -236,6 +236,7 @@ function render(){
         button(actions,'Copy handoff message',async()=>{await navigator.clipboard.writeText(draft);status('Handoff message copied. Review before sending.')});
         el('p','Staff-initiated only. Review before sending; only Draft and Text links open your own messaging app. Respect contact preferences.',handoff).className='muted';
       }
+      participantTools.attendance(row,x);
       if(x.status==='suggested'){
         el('p','Pilot administrator approval sends eligible host and guest emails to the test inbox only.',row).className='muted';
         button(row,'Approve',async()=>{
@@ -272,12 +273,20 @@ function renderMatchingBoard(hosts, guests, date) {
   const summary = el('p', undefined, board);
   summary.setAttribute('role', 'status');
   let host, guest;
+  const picker=el('label','Link the approved companion',board);
+  picker.className='companion-picker';
+  const companion=el('select',undefined,picker);
+  const prior=el('div',undefined,board);
+  const size=()=>guest?response(guest.id)[field(matchingMeal)]:1;
+  const linkNeeded=()=>size()===2&&response(guest.id).companion_kind==='guest';
+  let version=0;
   const save = button(board, 'Save for approval', async () => {
     if (!week || week !== selectedWeek())
       throw Error('Load the selected week before matching.');
     const payload = {
       shabbat: week,
       guest_id: guest.id,
+      ...(linkNeeded()?{companion_id:companion.value}:{}),
       host_id: host.id,
       meal: matchingMeal,
       status: 'suggested',
@@ -304,8 +313,13 @@ function renderMatchingBoard(hosts, guests, date) {
     const available = hosts.filter((p) => remaining(p, meal) > 0);
     const waiting = guests.filter(p=>needsSeat(p,meal));
     function update() {
-      save.disabled = !(guest && host);
-      summary.textContent =
+      const tooSmall=host&&remaining(host,meal)<size();
+      picker.hidden=!linkNeeded();
+      save.disabled=!(guest&&host)||tooSmall||(linkNeeded()&&!companion.value);
+      for(const input of columns.querySelectorAll('[name=pair-host]')){
+        input.disabled=remaining(person(input.value),meal)<size();
+      }
+      summary.textContent = tooSmall?'Choose a host with room for two.':
         guest && host
           ? name(guest) + ' → ' + name(host)
           : guest
@@ -313,7 +327,23 @@ function renderMatchingBoard(hosts, guests, date) {
             : host
               ? 'Choose a guest for ' + name(host)
               : '';
+      const revision=++version;
+      prior.replaceChildren();
+      if(guest&&host){
+        const ids=[guest.id,...(linkNeeded()&&companion.value?[companion.value]:[])];
+        participantTools.history('host_id=eq.'+q(host.id)+'&status=eq.approved&shabbat=lt.'+q(week)+'&or=(guest_id.in.('+ids.join(',')+'),companion_id.in.('+ids.join(',')+'))').then(rows=>{
+          if(revision!==version)return;
+          const past=rows.filter(r=>r.status==='approved'&&r.shabbat<week);
+          if(past.length){
+            const flag=el('details',undefined,prior);flag.className='repeat-warning';
+            el('summary','Repeat pairing · '+past.length+' previous matches with this host. Most recent: '+shiftDate(past[0].shabbat,-1),flag);
+            for(const previous of past)el('p',shiftDate(previous.shabbat,previous.meal==='friday'?-1:0)+' · '+(previous.meal==='friday'?'Dinner':'Lunch'),flag);
+          }
+          else el('small','No previous approved matches together.',prior);
+        }).catch(()=>{if(revision===version)prior.textContent='History unavailable.'});
+      }
     }
+    companion.onchange=update;
     for (const [role, title, people] of [
       ['guest', 'Unmatched guests', waiting],
       ['host', 'Available hosts', available],
@@ -329,12 +359,18 @@ function renderMatchingBoard(hosts, guests, date) {
       for (const p of people) {
         const card = el('label', undefined, list);
         const choice = el('input', undefined, card);
-        choice.type = 'radio';
+        choice.type = 'radio';choice.value=p.id;
         choice.name = 'pair-' + role;
         choice.disabled = role === 'guest' && !p.share_consent;
         choice.onchange = () => {
           if (role === 'host') host = p;
-          else guest = p;
+          else {
+            guest=p;
+            companion.replaceChildren();el('option','Choose the matching profile',companion).value='';
+            for(const other of guests.filter(g=>g.id!==guest.id&&g.share_consent&&!response(g.id)[field(meal)]&&!matches.some(m=>m.meal===meal&&(m.guest_id===g.id||m.companion_id===g.id)))){
+              el('option',name(other)+' · '+other.neighborhood,companion).value=other.id;
+            }
+          }
           update();
         };
         const details = el('div', undefined, card);
@@ -346,6 +382,7 @@ function renderMatchingBoard(hosts, guests, date) {
         ).className = 'muted';
         if (role === 'host')
           el('div', 'Open seats: ' + remaining(p, meal), details);
+        if(role==='guest'&&response(p.id)[field(meal)]===2)el('div','2 seats · '+response(p.id).companion_name+' ('+response(p.id).companion_kind+')',details);
         if (response(p.id).notes) el('div', response(p.id).notes, details);
         if (choice.disabled) el('div', 'Sharing consent missing', details);
       }

@@ -67,6 +67,41 @@ const assert = require("node:assert/strict"),
       sessionStorage.setItem("mje-preview-token", "mock"),
     );
     await page.reload();
+    const counts = await page.evaluate((data) => {
+      const m = data.mje_matches[0];
+      const r = analyticsView.compute(
+        {
+          people: data.mje_participants,
+          weeks: data.mje_weeks,
+          responses: [
+            { participant_id: 1, shabbat: m.shabbat, friday_seats: 2 },
+            { participant_id: 2, shabbat: m.shabbat, friday_seats: 2 },
+          ],
+          matches: [
+            {
+              ...m,
+              party_size: 2,
+              attendance: "attended",
+              companion_attendance: "no_show",
+              companion_id: 3,
+            },
+          ],
+          invites: [],
+        },
+        "2000-01-01",
+        "2099-01-01",
+      );
+      return [
+        r.total.filled,
+        r.total.approved,
+        r.total.attended,
+        r.total.noShows,
+        r.total.utilization,
+        r.total.fulfillment,
+        r.participation[0].unique,
+      ];
+    }, data);
+    assert.deepEqual(counts, [2, 1, 1, 1, 100, 100, 2]);
     const cards = page.locator(".report-grid strong");
     await cards.first().waitFor();
     const choose = (v) => page.selectOption("[name=period]", v);
