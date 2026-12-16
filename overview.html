@@ -24,10 +24,10 @@ h1 {font-size:clamp(3rem,5.2vw,4.5rem)}
 em {color:#a04424}
 .intro {font-size:clamp(17px,1.35vw,20px);max-width:46ch;color:#405649;margin:24px 0 30px}
 .choices {gap:12px;flex-wrap:wrap}
-button {border:1px solid #214638;background:#214638;color:white;border-radius:40px;padding:14px 22px;font:600 16px system-ui;cursor:pointer}
-button span {margin-left:12px}
-[data-role=guest] {background:transparent;color:inherit}
-button:hover {background:#365f49;color:white}
+.choices a {border:1px solid #214638;background:#214638;color:white;border-radius:40px;padding:14px 22px;font:600 16px system-ui;cursor:pointer}
+.choices a span {margin-left:12px}
+.choices a[data-role=guest] {background:transparent;color:inherit}
+.choices a:hover, .choices a[data-role=guest]:hover {background:#365f49;color:white}
 small {display:block;margin-top:16px;color:#596858;font-size:14px}
 #week {background:#204636;color:#fffaf0;padding:58px 0 66px}
 ol {list-style:none;display:grid;grid-template-columns:repeat(3,1fr);gap:5%;padding:0;margin:36px 0 0;counter-reset:step}
@@ -41,9 +41,6 @@ summary:after {content:'+';font:24px Georgia}
 details[open] summary:after {content:'−'}
 details p {margin:0 0 22px}
 footer {border-top:1px solid #d8ddd0;padding:28px 0}
-dialog {background:#fcf9f1;color:inherit;border:0;border-radius:18px;width:min(92%,500px);padding:32px}
-dialog::backdrop {background:#0a271ec9}
-dialog h2 {font-size:36px}
 @media(max-width:950px){
   .hero,.faq,ol {grid-template-columns:1fr;gap:32px}
   .wrap {max-width:680px}
@@ -60,8 +57,8 @@ dialog h2 {font-size:36px}
   nav {order:3;width:100%;gap:24px}
   .label {font-size:10px}
   .choices {gap:8px}
-  button {padding:14px 12px;font-size:14px}
-  button span {margin-left:3px}
+  .choices a {padding:14px 12px;font-size:14px}
+  .choices a span {margin-left:3px}
   footer a {font-size:13px}
   footer a:last-child {flex:none}
 }
@@ -80,8 +77,8 @@ dialog h2 {font-size:36px}
       <h1>Share a meal.<br><em>Find community.</em></h1>
       <p class="intro">Manhattan Jewish Experience brings hosts and guests together for Friday night dinner and Shabbat lunch in homes across the Upper West and Upper East Sides.</p>
       <div class="choices">
-        <button data-role="host">I’d like to host <span aria-hidden="true">→</span></button>
-        <button data-role="guest">I’d like to join <span aria-hidden="true">→</span></button>
+        <a href="./" data-role="host">I’d like to host <span aria-hidden="true">→</span></a>
+        <a href="./guest.html" data-role="guest">I’d like to join <span aria-hidden="true">→</span></a>
       </div>
       <small>Currently by invitation only. No weekly commitment.</small>
     </div>
@@ -110,22 +107,5 @@ dialog h2 {font-size:36px}
   </section>
 </main>
 <footer class="wrap"><a href="https://www.jewishexperience.org/">Manhattan Jewish Experience</a><a href="#top">Back to top ↑</a></footer>
-<dialog id="host" aria-labelledby="host-title">
-  <p class="label">Hosting</p><h2 id="host-title">Make room at your table</h2>
-  <p>Offer as many extra seats as you have for Friday dinner or Shabbat lunch. Once MJE confirms a match, you’ll contact your guests to share the time, address and meal details.</p>
-  <p>Hosting is by invitation. If you’ve been invited, reply to your MJE contact to register your household.</p>
-  <form method="dialog"><button>Close</button></form>
-</dialog>
-<dialog id="guest" aria-labelledby="guest-title">
-  <p class="label">Joining a meal</p><h2 id="guest-title">Find a seat for Shabbat</h2>
-  <p>Choose Friday dinner, Shabbat lunch or both. Tell us about dietary needs or a companion when you request a seat. If MJE finds a match, your host will contact you directly.</p>
-  <p>Guest registration is by invitation. If you’ve been invited, reply to your MJE contact to get started.</p>
-  <form method="dialog"><button>Close</button></form>
-</dialog>
-<script>
-  for (const button of document.querySelectorAll('[data-role]')) {
-    button.addEventListener('click', () => document.getElementById(button.dataset.role).showModal());
-  }
-</script>
 </body>
 </html>
