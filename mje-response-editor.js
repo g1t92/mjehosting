@@ -12,7 +12,7 @@ function renderWeeklyResponse(parent, personRecord, reply, date) {
     host
       ? used(id, meal)
       : Number(
-          matches.some((match) => match.guest_id === id && match.meal === meal),
+          matches.some((match) => (match.guest_id === id || match.companion_id === id) && match.meal === meal),
         ),
   );
   const section = el("section", undefined, parent);
@@ -75,7 +75,7 @@ function renderWeeklyResponse(parent, personRecord, reply, date) {
       "p",
       host
         ? "Enter total seats offered for each meal."
-        : "Select the meals requested by this guest.",
+        : "Check each meal for one seat. Select Two seats to include a companion.",
       editor,
     );
     const fields = el("div", undefined, editor);
@@ -136,7 +136,7 @@ function renderWeeklyResponse(parent, personRecord, reply, date) {
     if (reserved.some(Boolean))
       el(
         "p",
-        "Cancel any affected matches before reducing reserved seats.",
+        "Cancel the affected match before reducing reserved seats or changing a matched guest party.",
         editor,
       ).className = "muted";
     const actions = el("div", undefined, editor);

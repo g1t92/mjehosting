@@ -128,7 +128,7 @@ const fs = require("node:fs");
       "1",
     ]);
     await page.waitForSelector("#weekly-person:enabled");
-    const week = await page.inputValue("#week");
+    let week = await page.inputValue("#week");
     assert.equal(new Date(week).getUTCDay(), 5);
     assert.deepEqual(
       await page.evaluate(() => [
@@ -242,6 +242,30 @@ const fs = require("node:fs");
       await page.locator("#weekly-stats strong").allTextContents(),
       ["5", "3", "3", "1", "1", "1"],
     );
+    await page.click('a[href="#host-all"]');
+    await page.waitForSelector("#host-responses .host-declines:visible");
+    await page.click('a[href="#guest-all"]');
+    await page.waitForSelector("#guest-responses .guest-declines:visible");
+    for (const friday of ["2024-01-05", "2099-01-02"]) {
+      week = friday;
+      await page.fill("#week", week);
+      await page.click("#refresh");
+      await page.getByText(new RegExp("Weekly dashboard .*"+week.slice(0,4))).waitFor();
+      await page.click('a[href="#host-all"]');
+      await edit.click();
+      const seats = friday.startsWith("2024") ? "6" : "7";
+      await input.fill(seats);
+      await save.click();
+      await card.getByText(seats+" available").waitFor();
+      await page.click('a[href="#guest-all"]');
+      const request = page.locator("#participant-6 .saved-response");
+      await request.getByText("Edit request").click();
+      await request.locator(".meal-fields input").first().setChecked(seats==="6");
+      if(seats==="7") await request.locator(".meal-fields input").last().check();
+      await request.getByText("Save changes").click();
+      await request.getByText("Edit request").waitFor();
+      assert.equal(writes.at(-1).friday_seats,seats==="6"?1:0);
+    }
     await page.fill("#week", "2099-01-09");
     await page.click("#refresh");
     await page.getByText(/Weekly dashboard · Jan 9/).waitFor();

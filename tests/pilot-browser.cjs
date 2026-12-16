@@ -51,7 +51,7 @@ const { chromium } = require("playwright");
             record("registration");
           }
           if (req.method() === "PATCH") {
-            person.status = req.postDataJSON().status;
+            Object.assign(person,req.postDataJSON());
             if (person.status === "approved") record("approval");
           }
           return reply([person]);
@@ -80,12 +80,22 @@ const { chromium } = require("playwright");
       await page.selectOption("#area", { index: 1 });
       for(const select of await page.locator("#shabbat_observance,#kosher_kitchen").all())await select.selectOption("Discuss");
       await page.fill("#connection", "Fictional registration");
-      for (const box of await page.locator("input[type=checkbox]").all())
+      if (role === "host") {
+        await page.selectOption("#household select", "Yes");
+        await page.fill("[name=spouse_first_name]", "Lee");
+        await page.fill("[name=spouse_last_name]", "Example");
+        await page.fill("[name=spouse_email]", "lee@example.test");
+      }
+      for (const box of await page.locator("input[type=checkbox]:visible").all())
         await box.check();
       await page.locator("button[type=submit]").click();
       const send = page.getByText("Send test acknowledgment", { exact: true });
       await send.waitFor();
       assert.equal(person.role, role);
+      if(role==="host"){
+        assert.equal(person.spouse_email_consent,true);
+        assert.equal(await page.evaluate(p=>householdName(p),person),"Sam & Lee Example");
+      }
       assert.equal(person.connection,'Fictional registration');
       if(role==='host')assert.equal(person.kosher_kitchen,'Discuss');
       assert.equal(sent.length, 0);
@@ -105,6 +115,20 @@ const { chromium } = require("playwright");
       await page
         .getByRole("button", { name: "Edit user", exact: true })
         .click();
+      if(role==="host"){
+        await page.fill(".host-spouse [name=spouse_last_name]", "Jones");
+        assert.equal(await page.isChecked("[name=spouse_email_consent]"),false);
+        await page.check("[name=spouse_share_consent]");
+        await page.click("text=Save spouse details");
+        await page.locator("#people-list summary").filter({hasText:/Lee Jones/}).waitFor();
+        await page.click("text=Edit user");
+        await page.selectOption(".host-spouse select","No");
+        await page.click("text=Save spouse details");
+        await page.locator("#people-result").filter({hasText:/Saved changes.*Jones/}).waitFor();
+        assert.equal(person.spouse_email,null);
+        assert.equal(person.spouse_share_consent,false);
+        await page.click("text=Edit user");
+      }
       await page.getByRole("button", { name: "Approve", exact: true }).click();
       await page.getByText("Send test welcome", { exact: true }).waitFor();
       assert.equal(sent.length, 1);

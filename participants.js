@@ -132,7 +132,7 @@ const participantTools = (() => {
       else item.prepend(label);
       return input;
     };
-    let file, records;
+    let file, records, readSpouse;
     if (bulk) {
       const link = el("a", "Download CSV template", form);
       link.href =
@@ -158,6 +158,7 @@ const participantTools = (() => {
       field("connection", "MJE connection (optional)");
       if (role === "host") {
         field("shabbat_observance", "Observes Shabbat", ["", ...questions]);
+        readSpouse = spouseFields(form);
         field("kosher_kitchen", "Kosher kitchen", ["", ...questions]);
       } else field("spouse_name", "Spouse’s name with permission (optional)");
       field(
@@ -218,6 +219,7 @@ const participantTools = (() => {
         const body = bulk
           ? records
           : normalize({ ...Object.fromEntries(new FormData(form)), role });
+        if (readSpouse) Object.assign(body, readSpouse());
         cancel.disabled = true;
         await db("mje_participants", "", "POST", body);
         modal.close();
@@ -306,6 +308,9 @@ const participantTools = (() => {
   function profile(parent, p) {
     const box = el("div", undefined, parent);
     box.className = "profile-tools";
+    if (p.role === "host" && p.spouse_first_name)
+      el("p", ["Co-host", p.spouse_first_name + " " + p.spouse_last_name, p.spouse_email, p.spouse_phone,
+        p.spouse_email_consent ? "Hosting email permission recorded" : "No hosting email permission"].filter(Boolean).join(" · "), box);
     if (p.approved_at)
       el(
         "p",

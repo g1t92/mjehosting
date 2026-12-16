@@ -29,7 +29,7 @@ function needsSeat(p,meal){
     !matches.some(x=>x.guest_id===p.id && x.meal===meal);
 }
 function remaining(p,m){return p.status==='approved'?response(p.id)[field(m)]-used(p.id,m):0}
-function name(p){return p?p.first_name+' '+p.last_name:'Unknown participant'}
+function name(p){return p?householdName(p):'Unknown participant'}
 function renderStats(id, entries) {
   const stats = $(id);
   stats.replaceChildren();
@@ -172,7 +172,7 @@ function render(){
     filters.className='directory-filters';
     filters.setAttribute('aria-label',label+' filters');
     const choices=role==='host'?[['offered-seats','Offered seats'],['available-seats','Available seats']]:[['guest-requests','Total guest requests'],['remaining-requests','Remaining guest requests']];
-    choices.push([role+'-declines','Declines'],[role+'-waiting','Awaiting response']);
+    choices.push([role+'-all',role==='host'?'All hosts':'All guests'],[role+'-declines','Declines'],[role+'-waiting','Awaiting response']);
     for (const [key,title] of choices) {
       const option=el('a',title,filters);
       option.id=key;
@@ -182,7 +182,7 @@ function render(){
     for (const p of people) {
       const reply=responses.find(r=>r.participant_id===p.id);
       const item=el('div',undefined,panel);
-      item.className='task';
+      item.className='task '+role+'-all';
       item.id='participant-'+p.id;
       item.tabIndex=-1;
       if(!reply)item.classList.add(role+'-waiting');

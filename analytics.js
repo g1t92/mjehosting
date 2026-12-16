@@ -266,7 +266,7 @@ const analyticsView = (() => {
     const [people, weeks, responses, matches, invites] = await Promise.all([
       all(
         "participants",
-        "id,first_name,last_name,role,status,neighborhood,created_at",
+        "id,first_name,last_name,spouse_first_name,spouse_last_name,role,status,neighborhood,created_at",
         "id",
       ),
       all("weeks", "shabbat", "shabbat"),
@@ -477,7 +477,7 @@ const analyticsView = (() => {
         el(
           "p",
           list
-            .map((person) => person.first_name + " " + person.last_name)
+            .map(householdName)
             .join(", "),
           follow,
         );

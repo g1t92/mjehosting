@@ -21,6 +21,7 @@ create table mje_email_templates(id text primary key,title text,category text,su
 for (const f of [
   "20261215142000_host_email_tests",
   "20261216010000_participant_groups",
+  "20261216020000_host_spouses",
 ])
   await exec(readFileSync("supabase/migrations/" + f + ".sql", "utf8"));
 await exec(`
@@ -74,6 +75,8 @@ await assert.rejects(
   exec("update mje_matches set attendance='attended'"),
   /Attendance/,
 );
+await assert.rejects(exec("update mje_participants set spouse_first_name='Lee' where role='host'"),/host_spouse_details/);
+await exec("update mje_participants set spouse_first_name='Lee',spouse_last_name='Jones',spouse_share_consent=true,spouse_email='lee@example.test',spouse_phone='5552222222' where role='host'");
 for (const op of ["preview", "auto_guest"]) {
   const msg = (
     await one(
@@ -81,6 +84,8 @@ for (const op of ["preview", "auto_guest"]) {
     )
   ).result;
   assert.match(msg.body, /2 seats/);
+  if(op==="auto_guest") assert.match(msg.body,/Alex Sample & Lee Jones/);
+  assert.doesNotMatch(msg.body,/5552222222|lee@example/);
   assert.doesNotMatch(msg.body, /Example Spouse/);
 }
 await exec(`update mje_matches set status='cancelled';

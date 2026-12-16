@@ -58,6 +58,10 @@ function userEditor(parent, p, afterChange) {
         );
       return values.status || "updated";
     }
+    if (p.role === "host") {
+      const readSpouse = spouseFields(actions,p);
+      control("Save spouse details", () => patch(readSpouse()));
+    }
     control("Edit details", async () => {
       const fields = {
         first_name: "First name",

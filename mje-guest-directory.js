@@ -9,7 +9,7 @@ async function listParticipants(role = null) {
         : "";
   const columns = role
     ? "*"
-    : "id,role,first_name,last_name,status,neighborhood,spouse_name,phone,email_consent,sms_consent,share_consent";
+    : "id,role,first_name,last_name,status,neighborhood,spouse_first_name,spouse_last_name,spouse_name,phone,email_consent,sms_consent,share_consent";
   const rows = [];
   const limit = 500;
   for (;;) {

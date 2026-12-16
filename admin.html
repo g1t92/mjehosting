@@ -213,8 +213,13 @@
 </section><section id="weekly-dashboard" tabindex="-1" aria-labelledby="weekly-title">
 <div class="week-heading"><h2 id="weekly-title">Weekly dashboard</h2>
 <div class="row"><label>Shabbat starts (Friday) <input type="date" id="week" min="1900-01-05" step="7" required></label><button id="refresh">Load week</button></div></div>
+<section class="panel" aria-label="Staff capacity changes">
+<h3>Edit weekly seats</h3>
+<p>Staff can update either meal before or after the response deadline, including for people who haven’t replied. Cancel affected matches before reducing reserved seats or changing a matched party.</p>
+<nav class="row" style="gap:20px;font-weight:700"><a href="#host-all">Edit host seats</a><a href="#guest-all">Edit guest requests</a></nav>
+</section>
 <div id="weekly-stats" class="stats"></div>
-<small>Offered seats are all the seats hosts volunteered. Each meal counts as one guest request. Pending and approved matches reserve seats and reduce remaining requests. Cancelling a match restores both the seat and the request.</small>
+<small>Offered seats are all the seats hosts volunteered. Guest requests count seats requested across both meals. Pending and approved matches reserve seats and reduce remaining requests. Cancelling a match restores both the seat and the request.</small>
 <section class="panel" id="weekly-links">
 <h3>Weekly response links</h3>
 <p id="weekly-counts"></p>
@@ -242,4 +247,4 @@
 </div>
 <small>Only the pilot administrator can send a test invitation to the designated test inbox. Creating a link alone sends nothing. Anyone with the link and pilot access can edit this response until the deadline.</small>
 </section>
-</section><div id="directory"></div><h2>Matching</h2><section id="matching-board" class="panel" aria-label="Make a match"></section><div id="matches"></div></div></section></main><script src="mje-live.js"></script><script src="mje-pilot-history.js"></script><script src="mje-sunday-sms.js"></script><script src="mje-weekly-admin.js"></script><script src="mje-user-editor.js"></script><script src="mje-guest-directory.js"></script><script src="mje-response-editor.js"></script><script src="analytics.js"></script><script src="participants.js"></script><script src="mje-admin-live.js"></script><script src="mje-communications.js"></script></body></html>
+</section><div id="directory"></div><h2>Matching</h2><section id="matching-board" class="panel" aria-label="Make a match"></section><div id="matches"></div></div></section></main><script src="household.js"></script><script src="mje-live.js"></script><script src="mje-pilot-history.js"></script><script src="mje-sunday-sms.js"></script><script src="mje-weekly-admin.js"></script><script src="mje-user-editor.js"></script><script src="mje-guest-directory.js"></script><script src="mje-response-editor.js"></script><script src="analytics.js"></script><script src="participants.js"></script><script src="mje-admin-live.js"></script><script src="mje-communications.js"></script></body></html>
