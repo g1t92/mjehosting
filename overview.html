@@ -8,39 +8,41 @@
 <link rel="icon" href="./mje-logo.webp">
 <style>
 * {box-sizing:border-box}
-body {margin:0;background:#fcf9f1;color:#214638;font:16px/1.6 system-ui,sans-serif}
+body {margin:0;background:#fbfaf6;color:#19364a;font:16px/1.6 system-ui,sans-serif}
 .wrap {width:min(1180px,89%);margin:auto}
 header,nav,footer,.choices {display:flex;align-items:center;gap:2rem}
-header,footer {justify-content:space-between;padding:18px 0;border-bottom:1px solid #d8ddd0}
+header,footer {justify-content:space-between;padding:18px 0;border-bottom:1px solid #cbdeda}
 img {display:block;max-width:100%;height:auto}
 header img {mix-blend-mode:multiply}
 a {color:inherit;text-decoration:none;font-weight:600;font-size:15px}
 a:hover {text-decoration:underline;text-underline-offset:5px}
 .hero,.faq {display:grid;grid-template-columns:1fr 1.13fr;align-items:center;gap:5%;padding:clamp(42px,5.5vw,86px) 0}
 .table {border-radius:45% 45% 5px 5px / 32% 32% 5px 5px;aspect-ratio:1.16;object-fit:cover}
-.label {color:#924123;font-size:12px;letter-spacing:.13em;font-weight:750;text-transform:uppercase;margin:0 0 20px}
+.label {color:#006e70;font-size:12px;letter-spacing:.13em;font-weight:750;text-transform:uppercase;margin:0 0 20px}
 h1,h2,h3 {font:normal 3rem/1.08 Georgia,serif;letter-spacing:-.04em;margin:0}
 h1 {font-size:clamp(3rem,5.2vw,4.5rem)}
-em {color:#a04424}
-.intro {font-size:clamp(17px,1.35vw,20px);max-width:46ch;color:#405649;margin:24px 0 30px}
+h1, .faq h2 {color:#173c63}
+:focus-visible {outline:3px solid #433d8d;outline-offset:3px}
+em {color:#006e70}
+.intro {font-size:clamp(17px,1.35vw,20px);max-width:46ch;color:#465f6b;margin:24px 0 30px}
 .choices {gap:12px;flex-wrap:wrap}
-.choices a {border:1px solid #214638;background:#214638;color:white;border-radius:40px;padding:14px 22px;font:600 16px system-ui;cursor:pointer}
+.choices a {border:1px solid #006e70;background:#006e70;color:white;border-radius:40px;padding:14px 22px;font:600 16px system-ui;cursor:pointer}
 .choices a span {margin-left:12px}
-.choices a[data-role=guest] {background:transparent;color:inherit}
-.choices a:hover, .choices a[data-role=guest]:hover {background:#365f49;color:white}
-small {display:block;margin-top:16px;color:#596858;font-size:14px}
-#week {background:#204636;color:#fffaf0;padding:58px 0 66px}
+.choices a[data-role=guest] {background:transparent;color:#006e70}
+.choices a:hover, .choices a[data-role=guest]:hover {background:#114e65;color:white}
+small {display:block;margin-top:16px;color:#465f6b;font-size:14px}
+#week {background:#173c63;color:#fbfaf6;padding:58px 0 66px}
 ol {list-style:none;display:grid;grid-template-columns:repeat(3,1fr);gap:5%;padding:0;margin:36px 0 0;counter-reset:step}
-li {counter-increment:step;color:#e1e9df}
-li:before {content:counter(step,decimal-leading-zero);display:block;border-top:1px solid #ffffff52;padding-top:16px;color:#f0bf89;letter-spacing:.12em;font-weight:650}
+li {counter-increment:step;color:#e0f5ef}
+li:before {content:counter(step,decimal-leading-zero);display:block;border-top:1px solid #ffffff52;padding-top:16px;color:#85e4c0;letter-spacing:.12em;font-weight:650}
 h3 {font-size:29px;margin:12px 0;color:white}
 .faq {align-items:start;grid-template-columns:2fr 3fr}
-details {border-bottom:1px solid #c6cec1}
+details {border-bottom:1px solid #cbdeda}
 summary {cursor:pointer;display:flex;justify-content:space-between;gap:20px;padding:19px 0;font-weight:600}
 summary:after {content:'+';font:24px Georgia}
 details[open] summary:after {content:'−'}
 details p {margin:0 0 22px}
-footer {border-top:1px solid #d8ddd0;padding:28px 0}
+footer {border-top:1px solid #cbdeda;padding:28px 0}
 @media(max-width:950px){
   .hero,.faq,ol {grid-template-columns:1fr;gap:32px}
   .wrap {max-width:680px}
